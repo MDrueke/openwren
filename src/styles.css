@@ -129,6 +129,12 @@ body {
   scrollbar-color: var(--border) transparent;
 }
 
+/* On Linux the scrollbars float over the page, and one can show through a popup that lies on top of it.
+   While a popup is open, the scrollbars are not drawn. */
+body:has(.popup-layer) * {
+  scrollbar-color: transparent transparent;
+}
+
 .selectable {
   user-select: text;
 }
