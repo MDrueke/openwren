@@ -194,7 +194,7 @@ function SyncStatus() {
         </span>
       </button>
       {open && (
-        <div className="fixed inset-0 z-30" onMouseDown={() => setOpen(null)}>
+        <div className="popup-layer fixed inset-0 z-30" onMouseDown={() => setOpen(null)}>
           <div
             role="dialog"
             aria-label="Sync status"
