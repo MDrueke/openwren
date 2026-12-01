@@ -77,6 +77,11 @@ function Recipients({ name, value, onChange, autoFocus }: { name: string; value:
   );
 }
 
+/** Put the cursor in the text of the open composer. */
+export function focusComposerText() {
+  document.querySelector<HTMLElement>('[aria-label="New message"] .ProseMirror')?.focus();
+}
+
 /** Unix seconds for the next occurrence of `weekday` (0 = Sunday, or null for tomorrow) at 8:00. */
 function morning(weekday: number | null): number {
   const d = new Date();
