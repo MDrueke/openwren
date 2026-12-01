@@ -71,8 +71,8 @@ function onShortcut(e: KeyboardEvent) {
   const open = s.detail;
   const ids = s.targets();
   if (mod(e) && e.shiftKey && key === "r") return e.preventDefault(), s.reply("reply-all");
-  // Reply opens the box above the open message; with nothing open there is nothing to answer.
-  if (mod(e) && key === "r") return e.preventDefault(), s.detail && !s.draft ? s.openReply() : s.reply("reply");
+  // Reply opens the box above the open message.
+  if (mod(e) && key === "r") return e.preventDefault(), s.openReply();
   if (mod(e) && key === "f") return e.preventDefault(), s.reply("forward");
   if (mod(e) && key === "z") return e.preventDefault(), s.toast?.action?.run();
   if (mod(e) && ((key === "q" && !isMac) || key === "u")) return e.preventDefault(), ids.forEach((id) => void s.setFlags(id, { unread: key === "u" }));

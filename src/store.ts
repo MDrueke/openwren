@@ -131,9 +131,10 @@ interface State {
   /** Open a link from mail: `mailto:` in the composer, web addresses in the browser. */
   openLink: (url: string) => void;
   /** Open the composer on a reply or forward of the open message; `html` is text already typed. */
-  reply: (kind: "reply" | "reply-all" | "forward", html?: string) => void;
+  /** Open the full composer to answer or forward the open message. */
+  reply: (kind: "reply" | "reply-all" | "forward") => void;
   /** Send a short reply to the open message straight from the reading pane. */
-  /** Counts requests to open the reply box under the open message (Reply button, Ctrl+R). */
+  /** Counts requests to open the reply box above the open message (Reply button, Ctrl+R). */
   replyRequest: number;
   openReply: () => void;
   closeCompose: () => void;
@@ -639,27 +640,29 @@ export const useStore = create<State>((set, get) => {
 
     openReply: () => set((s) => ({ replyRequest: s.replyRequest + 1 })),
 
-    reply: (kind, html = "") => {
+    reply: (kind) => {
       const m = get().detail;
       if (!m) return;
-      const own = get().accounts.find((a) => a.id === m.accountId)?.address.toLowerCase() ?? "";
-      const notMe = (list: string) => list.split(",").map((x) => x.trim()).filter((x) => x && !x.toLowerCase().includes(own)).join(", ");
-      const sender = m.fromName && m.fromName !== m.fromAddress ? `${m.fromName.replace(/[,;<>"]/g, " ")} <${m.fromAddress}>` : m.fromAddress;
-      const base = { accountId: m.accountId, quote: quoteOf(m, kind === "forward"), isReply: true, html };
-      const threading = { inReplyTo: m.messageIdHeader, references: [m.references, m.messageIdHeader].filter(Boolean).join(" ") || null };
       if (kind === "forward") {
         // The forwarded text is editable, and the original's attachments go along unless removed.
         const items = m.attachments.map((a, index) => ({ index, name: a.name, size: a.size }));
         get().compose({
-          ...base,
-          quote: "",
-          html: `${html || "<p></p>"}${forwardedText(m)}`,
+          accountId: m.accountId,
+          isReply: true,
+          html: `<p></p>${forwardedText(m)}`,
           subject: prefixed("Fw", m.subject),
           forwarded: items.length ? { messageId: m.id, items } : undefined,
         });
+        return;
       }
-      else if (kind === "reply") get().compose({ ...base, ...threading, to: sender, subject: prefixed("Re", m.subject) });
-      else get().compose({ ...base, ...threading, to: [sender, notMe(m.toAddresses)].filter(Boolean).join(", "), cc: notMe(m.ccAddresses), subject: prefixed("Re", m.subject) });
+      const answer = replyDraft(m);
+      if (kind === "reply-all") {
+        const own = get().accounts.find((a) => a.id === m.accountId)?.address.toLowerCase() ?? "";
+        const notMe = (list: string) => list.split(",").map((x) => x.trim()).filter((x) => x && !x.toLowerCase().includes(own)).join(", ");
+        answer.to = [answer.to, notMe(m.toAddresses)].filter(Boolean).join(", ");
+        answer.cc = notMe(m.ccAddresses);
+      }
+      get().compose(answer);
     },
 
     closeCompose: () => set({ draft: null }),

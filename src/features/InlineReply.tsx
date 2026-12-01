@@ -1,7 +1,7 @@
 import { IconArrowsMaximize, IconCornerUpLeft, IconTrash } from "@tabler/icons-react";
 import { useEffect, useRef, useState } from "react";
 import { backend, errorText } from "../backend";
-import { RichText } from "../components/RichText";
+import { RichText, focusRichText } from "../components/RichText";
 import { IconButton } from "../components/ui";
 import { mod } from "../lib/keys";
 import { signatureHtml } from "../lib/signature";
@@ -37,7 +37,9 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   const replyRequest = useStore((s) => s.replyRequest);
 
   const [start] = useState(() => savedReply(m) ?? replyDraft(m));
-  const [open, setOpen] = useState(start.id !== undefined);
+  // A saved reply comes back open, but without the cursor: just looking at the message must
+  // leave the keyboard with the message list. Opening it yourself puts the cursor in it.
+  const [open, setOpen] = useState<"closed" | "restored" | "asked">(start.id !== undefined ? "restored" : "closed");
   const [files, setFiles] = useState(start.attachments);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -53,15 +55,15 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   useEffect(() => {
     if (replyRequest === seen.current) return;
     seen.current = replyRequest;
-    if (open) focusEditor();
-    else setOpen(true);
+    if (open === "closed") setOpen("asked");
+    else focusEditor();
   }, [replyRequest, open]);
   useEffect(() => {
-    if (open) box.current?.scrollIntoView({ block: "nearest" });
+    if (open === "asked") box.current?.scrollIntoView({ block: "nearest" });
   }, [open]);
 
   function focusEditor() {
-    box.current?.querySelector<HTMLElement>(".ProseMirror")?.focus();
+    focusRichText(box.current);
     box.current?.scrollIntoView({ block: "nearest" });
   }
 
@@ -106,12 +108,11 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   // A reply saved from the full composer may have copies; they go along, so they are shown.
   const to = [start.to, start.cc && `cc ${start.cc}`, start.bcc && `bcc ${start.bcc}`].filter(Boolean).join(", ");
 
-  if (!open) {
+  if (open === "closed") {
     return (
       <button
         type="button"
-        id="quick-reply"
-        onClick={() => setOpen(true)}
+        onClick={() => setOpen("asked")}
         className="mb-4 flex w-full flex-none items-center gap-2 rounded-[14px] border border-edge px-4 py-2.5 text-left text-ink3 hover:border-line"
       >
         <IconCornerUpLeft size={17} stroke={1.6} />
@@ -143,7 +144,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
         className="max-h-[60vh] min-h-48"
         label={`Reply to ${m.fromName || m.fromAddress}`}
         initial={start.html}
-        autoFocus
+        autoFocus={open === "asked"}
         onChange={(value) => {
           if (value === html.current) return; // the editor also reports its starting text
           html.current = value;
