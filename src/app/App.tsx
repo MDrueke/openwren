@@ -13,6 +13,7 @@ import { useStore } from "../store";
 import { isMac, mod } from "../lib/keys";
 import { REPOSITORY } from "../lib/links";
 import { backend } from "../backend";
+import type { FrameKey } from "../backend";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -57,6 +58,16 @@ function Resizer({ value, min, max, onChange, label }: { value: number; min: num
 function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
+}
+
+/**
+ * A shortcut key that GTK saw. When the message frame has the keyboard, the window's own
+ * listeners never got this key, so it is handed to them now; otherwise they already had it.
+ */
+export function replayFrameKey(k: FrameKey) {
+  const focused = document.activeElement;
+  if (!(focused instanceof HTMLIFrameElement) || focused.title !== "Message") return;
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true }));
 }
 
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */
@@ -186,6 +197,9 @@ export function App() {
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
   }, [init]);
+
+  // Keys pressed while a message has the keyboard never reach this window (see frame_keys.rs).
+  useEffect(() => backend.onFrameKey(replayFrameKey), []);
 
   const font = useStore((s) => fontChoice(s.settings.font));
   const systemFont = useStore((s) => s.systemFont);

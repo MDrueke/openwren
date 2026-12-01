@@ -4,6 +4,7 @@ pub mod blocked;
 pub mod db;
 pub mod drafts;
 pub mod error;
+pub mod frame_keys;
 pub mod imap;
 pub mod model;
 pub mod oauth;
@@ -1765,6 +1766,7 @@ pub fn run() {
             if !hidden {
                 show_window(app.handle());
             }
+            frame_keys::watch(app.handle());
             tauri::async_runtime::spawn(outbox_worker(app.handle().clone()));
             for account in accounts {
                 spawn_account(app.handle().clone(), account.id);
