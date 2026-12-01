@@ -133,7 +133,9 @@ interface State {
   /** Open the composer on a reply or forward of the open message; `html` is text already typed. */
   reply: (kind: "reply" | "reply-all" | "forward", html?: string) => void;
   /** Send a short reply to the open message straight from the reading pane. */
-  quickReply: (text: string) => Promise<void>;
+  /** Counts requests to open the reply box under the open message (Reply button, Ctrl+R). */
+  replyRequest: number;
+  openReply: () => void;
   closeCompose: () => void;
   /** Keep a draft on this computer. Returns its id. */
   saveDraft: (draft: Draft) => Promise<number>;
@@ -240,6 +242,24 @@ function forwardedText(m: MessageDetail): string {
 
 const prefixed = (prefix: string, subject: string) => (new RegExp(`^${prefix}:`, "i").test(subject) ? subject : `${prefix}: ${subject}`);
 
+/** A reply to the sender of `m`, with nothing typed yet. */
+export function replyDraft(m: MessageDetail): Draft {
+  const sender = m.fromName && m.fromName !== m.fromAddress ? `${m.fromName.replace(/[,;<>"]/g, " ")} <${m.fromAddress}>` : m.fromAddress;
+  return {
+    accountId: m.accountId,
+    to: sender,
+    cc: "",
+    bcc: "",
+    subject: prefixed("Re", m.subject),
+    html: "",
+    quote: quoteOf(m, false),
+    inReplyTo: m.messageIdHeader,
+    references: [m.references, m.messageIdHeader].filter(Boolean).join(" ") || null,
+    attachments: [],
+    isReply: true,
+  };
+}
+
 export const useStore = create<State>((set, get) => {
   /** What the list chips ask for: (Focused / Other split, unread or flagged only). "Other" is the mailings of an inbox. */
   const narrowed = (): [boolean | null, "unread" | "flagged" | null] => {
@@ -335,6 +355,7 @@ export const useStore = create<State>((set, get) => {
     filters: noFilters,
     draft: null,
     drafts: [],
+    replyRequest: 0,
     dialog: null,
     sourceOf: null,
     welcome: false,
@@ -616,33 +637,7 @@ export const useStore = create<State>((set, get) => {
       get().compose({ to: mail.to, cc: mail.cc, subject: mail.subject, html, ...(accountId === undefined ? {} : { accountId }) });
     },
 
-    quickReply: async (text) => {
-      const m = get().detail;
-      if (!m || !text.trim()) return;
-      const own = get().accounts.find((a) => a.id === m.accountId);
-      const sender = m.fromName && m.fromName !== m.fromAddress ? `${m.fromName.replace(/[,;<>"]/g, " ")} <${m.fromAddress}>` : m.fromAddress;
-      const html = text
-        .trim()
-        .split(/\n{2,}/)
-        .map((p) => `<p>${escapeHtml(p).replace(/\n/g, "<br>")}</p>`)
-        .join("");
-      const draft: Draft = {
-        accountId: m.accountId,
-        to: sender,
-        cc: "",
-        bcc: "",
-        subject: prefixed("Re", m.subject),
-        html,
-        quote: quoteOf(m, false),
-        inReplyTo: m.messageIdHeader,
-        references: [m.references, m.messageIdHeader].filter(Boolean).join(" ") || null,
-        attachments: [],
-        isReply: true,
-      };
-      // The account's usual signature for replies goes along, as it would from the composer.
-      const replyId = get().signatureDefaults.find((d) => d.accountId === own?.id)?.replyId;
-      await get().send(draft, get().signatures.find((s) => s.id === replyId));
-    },
+    openReply: () => set((s) => ({ replyRequest: s.replyRequest + 1 })),
 
     reply: (kind, html = "") => {
       const m = get().detail;

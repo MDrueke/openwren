@@ -1,0 +1,131 @@
+import { IconPaperclip, IconSignature, IconX } from "@tabler/icons-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { backend } from "../backend";
+import { IconButton } from "../components/ui";
+import { useStore } from "../store";
+import type { Draft, SavedSignature } from "../types";
+
+/**
+ * Saves what is being written as a draft, shortly after the user stops typing, and once more
+ * when the editor goes away. Shared by the composer and the reply box under a message.
+ * `snapshot` gives the draft without its id; the id is kept here.
+ */
+export function useDraftSaving(initialId: number | undefined, snapshot: () => Draft) {
+  const saveDraft = useStore((s) => s.saveDraft);
+  const draftId = useRef(initialId);
+  /** Changed since the last save. */
+  const dirty = useRef(false);
+  /** Sent or discarded: nothing more may be saved. */
+  const done = useRef(false);
+  /** Saves run one after another, so a new draft is never stored twice. */
+  const saving = useRef(Promise.resolve());
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const [saved, setSaved] = useState(initialId !== undefined);
+  const latest = useRef(snapshot);
+  latest.current = snapshot;
+
+  /** Save now, if anything changed. Uses only refs, so it also works while the editor closes. */
+  const flush = useRef(() => {
+    clearTimeout(timer.current);
+    if (!dirty.current || done.current) return;
+    dirty.current = false;
+    saving.current = saving.current.then(async () => {
+      if (done.current) return;
+      try {
+        draftId.current = await saveDraft({ ...latest.current(), id: draftId.current });
+        setSaved(true);
+      } catch (e) {
+        console.error("save_draft failed", e);
+      }
+    });
+  }).current;
+
+  /** Note a change; the draft is saved shortly after the user stops typing. */
+  function touch() {
+    dirty.current = true;
+    setSaved(false);
+    clearTimeout(timer.current);
+    timer.current = setTimeout(flush, 1500);
+  }
+
+  // Opening another message or folder closes the editor: keep what was written.
+  useEffect(() => flush, [flush]);
+
+  /** Stop saving and wait for a save that is under way. */
+  async function finish() {
+    done.current = true;
+    clearTimeout(timer.current);
+    await saving.current;
+  }
+
+  /** Saving may go on again, after sending failed. */
+  function resume() {
+    done.current = false;
+  }
+
+  /** The draft as it is now, with its id. */
+  const current = (): Draft => ({ ...latest.current(), id: draftId.current });
+
+  return { draftId, saved, touch, flush, finish, resume, current };
+}
+
+/** The account's default signature for this kind of message, which the user can switch. */
+export function useSignature(accountId: number, isReply: boolean) {
+  const signatures = useStore((s) => s.signatures);
+  const defaults = useStore((s) => s.signatureDefaults);
+  const defaultId = useMemo(() => {
+    const d = defaults.find((x) => x.accountId === accountId);
+    return (isReply ? d?.replyId : d?.newId) ?? null;
+  }, [defaults, accountId, isReply]);
+  const [signatureId, setSignatureId] = useState<number | null>(defaultId);
+  useEffect(() => setSignatureId(defaultId), [defaultId]);
+  const signature: SavedSignature | undefined = signatures.find((s) => s.id === signatureId);
+  return { signatures, signatureId, setSignatureId, signature };
+}
+
+/** The signature menu in the editor's toolbar. */
+export function SignatureSelect({ signatures, value, onChange }: { signatures: SavedSignature[]; value: number | null; onChange: (id: number | null) => void }) {
+  return (
+    <label className="flex items-center gap-1 text-[13px] text-ink2">
+      <IconSignature size={16} />
+      <span className="sr-only">Signature</span>
+      <select value={value ?? ""} onChange={(e) => onChange(e.target.value ? Number(e.target.value) : null)} className="bg-transparent text-ink outline-none" aria-label="Signature">
+        <option value="">No signature</option>
+        {signatures.map((s) => (
+          <option key={s.id} value={s.id}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** "Attach" in the editor's toolbar. */
+export function AttachButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink2 hover:bg-hover">
+      <IconPaperclip size={16} /> Attach
+    </button>
+  );
+}
+
+/** Files chosen to attach: the name opens the file, the cross removes it. */
+export function FileChip({ path, onRemove, onError }: { path: string; onRemove: () => void; onError: (e: unknown) => void }) {
+  return (
+    <span className="inline-flex items-center gap-1.5 rounded-[10px] border border-edge py-1 pr-1 pl-2.5 text-ink2" title={path}>
+      <button
+        type="button"
+        className="inline-flex items-center gap-1.5 hover:text-ink hover:underline"
+        title={`Open ${path}`}
+        onClick={() => void backend.openPickedFile(path).catch(onError)}
+      >
+        <IconPaperclip size={15} />
+        {path.split(/[\\/]/).pop()}
+      </button>
+      <IconButton label="Remove attachment" className="size-6" onClick={onRemove}>
+        <IconX size={14} />
+      </IconButton>
+    </span>
+  );
+}
