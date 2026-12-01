@@ -125,6 +125,8 @@ export interface Draft {
   attachments: string[];
   /** True for replies and forwards, which may use a different default signature. */
   isReply: boolean;
+  /** The signature chosen for this draft (null: none). Unset: the account's default. */
+  signatureId?: number | null;
   /** When forwarding: the original message and which of its attachments go along. */
   forwarded?: { messageId: number; items: { index: number; name: string; size: number }[] };
 }

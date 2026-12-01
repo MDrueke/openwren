@@ -108,10 +108,10 @@ export function Composer({ className }: { className: string }) {
   const [later, setLater] = useState("");
   const html = useRef(draft.html);
 
-  const { signatures, signatureId, setSignatureId, signature } = useSignature(accountId, draft.isReply);
+  const { signatures, signatureId, setSignatureId, chosenId, signature } = useSignature(accountId, draft.isReply, draft.signatureId);
 
   // ----- saving as a draft, automatically -----
-  const snapshot = (): Draft => ({ ...draft, accountId, to, cc, bcc, subject, html: html.current, attachments: files, forwarded: draft.forwarded ? { ...draft.forwarded, items: forwarded } : undefined });
+  const snapshot = (): Draft => ({ ...draft, accountId, to, cc, bcc, subject, html: html.current, attachments: files, signatureId: chosenId, forwarded: draft.forwarded ? { ...draft.forwarded, items: forwarded } : undefined });
   const { draftId, saved, touch, finish, resume, current } = useDraftSaving(draft.id, snapshot);
   const edited =
     <T,>(set: (value: T) => void) =>
@@ -249,7 +249,7 @@ export function Composer({ className }: { className: string }) {
         toolbarEnd={
           <>
             <AttachButton onClick={() => void attach()} />
-            <SignatureSelect signatures={signatures} value={signatureId} onChange={setSignatureId} />
+            <SignatureSelect signatures={signatures} value={signatureId} onChange={edited(setSignatureId)} />
           </>
         }
       />

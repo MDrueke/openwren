@@ -51,11 +51,16 @@ export function useDraftSaving(initialId: number | undefined, snapshot: () => Dr
   // Opening another message or folder closes the editor: keep what was written.
   useEffect(() => flush, [flush]);
 
-  /** Stop saving and wait for a save that is under way. */
-  async function finish() {
-    done.current = true;
+  /**
+   * Stop saving, after the save under way. With `save`, unsaved changes are saved first
+   * (handing the draft on to another editor); without, they are dropped (sent or discarded).
+   */
+  async function finish({ save = false } = {}) {
+    if (save) flush();
+    else done.current = true;
     clearTimeout(timer.current);
     await saving.current;
+    done.current = true;
   }
 
   /** Saving may go on again, after sending failed. */
@@ -69,18 +74,25 @@ export function useDraftSaving(initialId: number | undefined, snapshot: () => Dr
   return { draftId, saved, touch, flush, finish, resume, current };
 }
 
-/** The account's default signature for this kind of message, which the user can switch. */
-export function useSignature(accountId: number, isReply: boolean) {
+/**
+ * The signature of a draft: the one chosen for it (`saved`, kept in the draft), or else the
+ * account's default for this kind of message. A choice belongs to the account it was made for;
+ * switching to another account follows that account's default again.
+ */
+export function useSignature(accountId: number, isReply: boolean, saved: number | null | undefined) {
   const signatures = useStore((s) => s.signatures);
   const defaults = useStore((s) => s.signatureDefaults);
   const defaultId = useMemo(() => {
     const d = defaults.find((x) => x.accountId === accountId);
     return (isReply ? d?.replyId : d?.newId) ?? null;
   }, [defaults, accountId, isReply]);
-  const [signatureId, setSignatureId] = useState<number | null>(defaultId);
-  useEffect(() => setSignatureId(defaultId), [defaultId]);
+  const [choice, setChoice] = useState(saved === undefined ? null : { accountId, id: saved });
+  /** What to keep in the draft: undefined while the default applies. */
+  const chosenId = choice?.accountId === accountId ? choice.id : undefined;
+  const signatureId = chosenId === undefined ? defaultId : chosenId;
   const signature: SavedSignature | undefined = signatures.find((s) => s.id === signatureId);
-  return { signatures, signatureId, setSignatureId, signature };
+  const setSignatureId = (id: number | null) => setChoice({ accountId, id });
+  return { signatures, signatureId, setSignatureId, chosenId, signature };
 }
 
 /** The signature menu in the editor's toolbar. */

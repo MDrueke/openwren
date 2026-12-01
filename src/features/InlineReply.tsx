@@ -44,9 +44,9 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   const html = useRef(start.html);
   const box = useRef<HTMLDivElement>(null);
 
-  const { signatures, signatureId, setSignatureId, signature } = useSignature(start.accountId, true);
-  const snapshot = (): Draft => ({ ...start, html: html.current, attachments: files });
-  const { draftId, saved, touch, flush, finish, resume, current } = useDraftSaving(start.id, snapshot);
+  const { signatures, signatureId, setSignatureId, chosenId, signature } = useSignature(start.accountId, true, start.signatureId);
+  const snapshot = (): Draft => ({ ...start, html: html.current, attachments: files, signatureId: chosenId });
+  const { draftId, saved, touch, finish, resume, current } = useDraftSaving(start.id, snapshot);
 
   // The Reply button and Ctrl+R open the box; only requests made while this message is open count.
   const seen = useRef(replyRequest);
@@ -89,8 +89,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
 
   /** Carry on in the full composer, for Cc, Bcc or sending later. */
   async function expand() {
-    flush();
-    await finish();
+    await finish({ save: true });
     compose(current());
   }
 
@@ -104,7 +103,8 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
     }
   }
 
-  const to = [start.to, start.cc && `cc ${start.cc}`].filter(Boolean).join(", ");
+  // A reply saved from the full composer may have copies; they go along, so they are shown.
+  const to = [start.to, start.cc && `cc ${start.cc}`, start.bcc && `bcc ${start.bcc}`].filter(Boolean).join(", ");
 
   if (!open) {
     return (
