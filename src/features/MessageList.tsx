@@ -102,7 +102,7 @@ function Row({ m, now, query, onMenu }: { m: MessageSummary; now: Date; query: s
   );
 }
 
-/** A draft kept on this computer. Clicking it opens the composer again. */
+/** A draft kept on this computer. Clicking it shows it in the composer, ready to edit. */
 function DraftRow({ d, now }: { d: StoredDraft; now: Date }) {
   const open = useStore((s) => s.draft?.id === d.id);
   const { openDraft, deleteDraft } = useStore.getState();
@@ -111,8 +111,9 @@ function DraftRow({ d, now }: { d: StoredDraft; now: Date }) {
       role="option"
       aria-selected={open}
       tabIndex={0}
+      // Selecting shows the draft; Enter, or clicking into the text, edits it.
       onClick={() => openDraft(d.id)}
-      onKeyDown={(e) => e.key === "Enter" && openDraft(d.id)}
+      onKeyDown={(e) => e.key === "Enter" && openDraft(d.id, true)}
       style={{ paddingTop: "var(--row-pad)", paddingBottom: "var(--row-pad)" }}
       className={`group relative flex cursor-default gap-3 border-b border-edge px-4 ${open ? "bg-sel" : "hover:bg-hover"}`}
     >
