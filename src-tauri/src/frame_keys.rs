@@ -61,7 +61,12 @@ pub fn watch(app: &tauri::AppHandle) {
             state.intersects(gtk::gdk::ModifierType::SUPER_MASK | gtk::gdk::ModifierType::META_MASK),
         );
         if let Some(found) = found {
-            let _ = app.emit("frame-key", found);
+            // This handler runs before WebKit passes the key on to the page. Report it only
+            // once WebKit has done so, so the page never acts on a key the frame has not had yet.
+            let app = app.clone();
+            gtk::glib::idle_add_local_once(move || {
+                let _ = app.emit("frame-key", found);
+            });
         }
         // Never swallow the key: WebKit handles it as before.
         gtk::glib::Propagation::Proceed

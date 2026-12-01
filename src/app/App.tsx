@@ -67,7 +67,10 @@ function typing(target: EventTarget | null): boolean {
 export function replayFrameKey(k: FrameKey) {
   const focused = document.activeElement;
   if (!(focused instanceof HTMLIFrameElement) || focused.title !== "Message") return;
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true }));
+  // Take the keyboard back from the mail first; the shortcut may remove the frame (Ctrl+N opens
+  // the composer in its place), which must not happen while the frame still has the keyboard.
+  focused.blur();
+  setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true })));
 }
 
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */
