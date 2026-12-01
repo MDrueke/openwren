@@ -59,30 +59,6 @@ function typing(target: EventTarget | null): boolean {
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
 }
 
-/**
- * A draft selected in the Drafts list is shown in the composer. While the cursor is not in it,
- * the keys work on the list as they do for mail: Delete discards the draft and selects the next,
- * the arrows move between drafts, Enter starts editing. True when the key was used.
- */
-function draftListKey(e: KeyboardEvent, s: ReturnType<typeof useStore.getState>): boolean {
-  const target = e.target as HTMLElement | null;
-  if (typing(target) || target?.closest?.('[aria-label="New message"]') || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return false;
-  const list = s.listedDrafts();
-  const at = list.findIndex((d) => d.id === s.draft?.id);
-  if (at < 0) return false;
-  if (e.key === "Delete") {
-    const next = list[at + 1] ?? list[at - 1];
-    void s.discardOpenDraft?.().then(() => next && useStore.getState().openDraft(next.id));
-  } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
-    const next = list[at + (e.key === "ArrowDown" ? 1 : -1)];
-    if (next) s.openDraft(next.id);
-  } else if (e.key === "Enter") {
-    document.querySelector<HTMLElement>('[aria-label="New message"] .ProseMirror')?.focus();
-  } else return false;
-  e.preventDefault();
-  return true;
-}
-
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */
 function onShortcut(e: KeyboardEvent) {
   const s = useStore.getState();
@@ -91,7 +67,6 @@ function onShortcut(e: KeyboardEvent) {
   if (mod(e) && key === "n") return e.preventDefault(), s.compose();
   // F9 as in Outlook, F5 as in most other apps. Neither types anything, so they also work while writing.
   if ((e.key === "F9" || e.key === "F5") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return e.preventDefault(), s.syncNow();
-  if (s.draft && draftListKey(e, s)) return;
   if (typing(e.target) || s.draft) return;
   const open = s.detail;
   const ids = s.targets();

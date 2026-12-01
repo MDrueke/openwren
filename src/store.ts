@@ -144,8 +144,6 @@ interface State {
   deleteDraft: (id: number) => Promise<void>;
   /** Show a draft in the composer; `edit` also puts the cursor in it. */
   openDraft: (id: number, edit?: boolean) => void;
-  /** The drafts written here that the list shows: those of the open Drafts folder. */
-  listedDrafts: () => StoredDraft[];
   toggleFavorite: (folder: Folder) => Promise<void>;
   markFolderRead: (folder: Folder) => Promise<void>;
   syncNow: () => void;
@@ -693,12 +691,6 @@ export const useStore = create<State>((set, get) => {
     openDraft: (id, edit = false) => {
       const draft = get().drafts.find((d) => d.id === id);
       if (draft) set({ draft, composeFocus: edit, messageId: null, selected: [], detail: null, detailError: null, thread: [] });
-    },
-
-    listedDrafts: () => {
-      const s = get();
-      const folder = currentFolder(s);
-      return !s.query && folder?.role === "drafts" ? s.drafts.filter((d) => d.accountId === folder.accountId) : [];
     },
 
     toggleFavorite: async (folder) => {
