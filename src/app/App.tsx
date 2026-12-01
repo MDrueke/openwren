@@ -5,6 +5,7 @@ import { FolderPane } from "../features/FolderPane";
 import { MessageList } from "../features/MessageList";
 import { Onboarding } from "../features/Onboarding";
 import { ReadingPane } from "../features/ReadingPane";
+import { focusedMessageFrame } from "../features/HtmlBody";
 import { SourceView } from "../features/SourceView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Button } from "../components/ui";
@@ -61,16 +62,16 @@ function typing(target: EventTarget | null): boolean {
 }
 
 /**
- * A shortcut key that GTK saw. When the message frame has the keyboard, the window's own
- * listeners never got this key, so it is handed to them now; otherwise they already had it.
+ * A shortcut key reported by GTK (see frame_keys.rs). While the mail frame has the keyboard,
+ * the window's listeners never got the key, so it is handed to them; otherwise they already had it.
+ * The window takes the keyboard back first: the shortcut acts on the window, and may replace the
+ * frame (Ctrl+N opens the composer in its place).
  */
-export function replayFrameKey(k: FrameKey) {
-  const focused = document.activeElement;
-  if (!(focused instanceof HTMLIFrameElement) || focused.title !== "Message") return;
-  // Take the keyboard back from the mail first; the shortcut may remove the frame (Ctrl+N opens
-  // the composer in its place), which must not happen while the frame still has the keyboard.
-  focused.blur();
-  setTimeout(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true })));
+function replayFrameKey(k: FrameKey) {
+  const frame = focusedMessageFrame();
+  if (!frame) return;
+  frame.blur();
+  window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true }));
 }
 
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */

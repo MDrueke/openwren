@@ -15,6 +15,12 @@ export function imageSenders(setting: string | undefined): string[] {
   }
 }
 
+/** The mail frame, if it has the keyboard; then key presses go to it instead of the window. */
+export function focusedMessageFrame(): HTMLIFrameElement | null {
+  const focused = document.activeElement;
+  return focused instanceof HTMLIFrameElement && focused.dataset.mailFrame !== undefined ? focused : null;
+}
+
 /**
  * Mail HTML in a locked-down frame.
  *
@@ -151,6 +157,7 @@ export function HtmlBody({ html, note, sender, confirmed }: { html: string; note
         key={shown}
         ref={frame}
         title="Message"
+        data-mail-frame=""
         sandbox="allow-same-origin"
         srcDoc={doc}
         onLoad={onLoad}

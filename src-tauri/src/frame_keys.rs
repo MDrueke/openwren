@@ -23,9 +23,12 @@ pub struct FrameKey {
 /// Keys the shortcuts use without a modifier; plain typing is never passed on.
 const PLAIN: [&str; 5] = ["Delete", "Insert", "Backspace", "F5", "F9"];
 
-/// The key as the interface would see it, if it can be a shortcut.
-pub fn shortcut(key: String, ctrl: bool, shift: bool, alt: bool, meta: bool) -> Option<FrameKey> {
-    (ctrl || alt || meta || PLAIN.contains(&key.as_str())).then_some(FrameKey { key, ctrl, shift, alt, meta })
+impl FrameKey {
+    /// Whether the interface could use this key as a shortcut. Plain typing never is,
+    /// so what is typed into a message is not reported.
+    pub fn is_shortcut(&self) -> bool {
+        self.ctrl || self.alt || self.meta || PLAIN.contains(&self.key.as_str())
+    }
 }
 
 /// GDK's key name for keys without a character, in the browser's spelling.
@@ -41,10 +44,15 @@ fn named(name: &str) -> String {
 
 #[cfg(target_os = "linux")]
 pub fn watch(app: &tauri::AppHandle) {
+    use gtk::gdk::ModifierType;
     use gtk::prelude::*;
     use tauri::{Emitter, Manager};
-    let Some(window) = app.get_webview_window("main") else { return };
-    let Ok(gtk_window) = window.gtk_window() else { return };
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let Ok(gtk_window) = window.gtk_window() else {
+        return;
+    };
     let app = app.clone();
     gtk_window.connect_key_press_event(move |_, event| {
         let state = event.state();
@@ -53,19 +61,19 @@ pub fn watch(app: &tauri::AppHandle) {
             Some(c) => c.to_string(),
             None => keyval.name().map(|n| named(&n)).unwrap_or_default(),
         };
-        let found = shortcut(
+        let pressed = FrameKey {
             key,
-            state.contains(gtk::gdk::ModifierType::CONTROL_MASK),
-            state.contains(gtk::gdk::ModifierType::SHIFT_MASK),
-            state.contains(gtk::gdk::ModifierType::MOD1_MASK),
-            state.intersects(gtk::gdk::ModifierType::SUPER_MASK | gtk::gdk::ModifierType::META_MASK),
-        );
-        if let Some(found) = found {
+            ctrl: state.contains(ModifierType::CONTROL_MASK),
+            shift: state.contains(ModifierType::SHIFT_MASK),
+            alt: state.contains(ModifierType::MOD1_MASK),
+            meta: state.intersects(ModifierType::SUPER_MASK | ModifierType::META_MASK),
+        };
+        if pressed.is_shortcut() {
             // This handler runs before WebKit passes the key on to the page. Report it only
             // once WebKit has done so, so the page never acts on a key the frame has not had yet.
             let app = app.clone();
             gtk::glib::idle_add_local_once(move || {
-                let _ = app.emit("frame-key", found);
+                let _ = app.emit("frame-key", pressed);
             });
         }
         // Never swallow the key: WebKit handles it as before.
@@ -80,19 +88,29 @@ pub fn watch(_app: &tauri::AppHandle) {}
 mod tests {
     use super::*;
 
+    fn key(key: &str, ctrl: bool, shift: bool) -> FrameKey {
+        FrameKey {
+            key: key.into(),
+            ctrl,
+            shift,
+            alt: false,
+            meta: false,
+        }
+    }
+
     #[test]
     fn plain_typing_is_not_passed_on() {
-        assert_eq!(shortcut("n".into(), false, false, false, false), None);
-        assert_eq!(shortcut("N".into(), false, true, false, false), None);
-        assert_eq!(shortcut("Enter".into(), false, false, false, false), None);
+        assert!(!key("n", false, false).is_shortcut());
+        assert!(!key("N", false, true).is_shortcut());
+        assert!(!key("Enter", false, false).is_shortcut());
     }
 
     #[test]
     fn shortcuts_are_passed_on() {
-        assert_eq!(shortcut("n".into(), true, false, false, false).map(|k| k.key), Some("n".into()));
-        assert!(shortcut("R".into(), true, true, false, false).is_some_and(|k| k.shift));
-        for key in PLAIN {
-            assert!(shortcut(key.into(), false, false, false, false).is_some(), "{key}");
+        assert!(key("n", true, false).is_shortcut());
+        assert!(key("R", true, true).is_shortcut());
+        for plain in PLAIN {
+            assert!(key(plain, false, false).is_shortcut(), "{plain}");
         }
     }
 
