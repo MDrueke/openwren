@@ -6,6 +6,7 @@
 - Typing a Microsoft address on the IMAP tab points to the Outlook sign-in.
 - An account whose saved browser sign-in was cancelled now says so, and asks you to remove and add it again.
 - On Linux, attaching and saving files opens the desktop's own file picker (through the XDG desktop portal), so a file manager chosen for file dialogs is used. OpenWren used to always show GTK's built-in picker.
+- If Linux has no file dialog to offer (no desktop portal with a file chooser, and no zenity), attaching and saving files say so and name what to install, instead of doing nothing.
 
 ## 0.1.12
 

@@ -1295,13 +1295,48 @@ async fn fetch_raw(state: &AppState, id: i64) -> Result<Vec<u8>> {
     raw.ok_or(Error("This message is no longer on the server.".into()))
 }
 
+/// On Linux the file dialogs go through the XDG desktop portal, with zenity as the dialog
+/// library's fallback. With neither, a dialog would silently not open: say what is missing.
+fn check_file_dialog() -> Result<()> {
+    #[cfg(target_os = "linux")]
+    if !portal_file_chooser() && !zenity_installed() {
+        return Err(Error(
+            "No file dialog is available. Install xdg-desktop-portal and a portal for your desktop, such as xdg-desktop-portal-gtk, then try again.".into(),
+        ));
+    }
+    Ok(())
+}
+
+/// Whether the desktop portal offers a file chooser. Asking starts the portal if it is not running.
+#[cfg(target_os = "linux")]
+fn portal_file_chooser() -> bool {
+    let Ok(bus) = zbus::blocking::Connection::session() else { return false };
+    bus.call_method(
+        Some("org.freedesktop.portal.Desktop"),
+        "/org/freedesktop/portal/desktop",
+        Some("org.freedesktop.DBus.Properties"),
+        "Get",
+        &("org.freedesktop.portal.FileChooser", "version"),
+    )
+    .is_ok()
+}
+
+#[cfg(target_os = "linux")]
+fn zenity_installed() -> bool {
+    std::env::var_os("PATH").is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join("zenity").is_file()))
+}
+
 /// Ask the user where to save a file. The dialog is shown by the engine, so the
 /// interface can never name a path on its own.
 async fn ask_save_path(app: &AppHandle, suggested: &str) -> Result<Option<std::path::PathBuf>> {
     use tauri_plugin_dialog::DialogExt;
     let name = std::path::Path::new(suggested).file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string();
     let app = app.clone();
-    let chosen = tokio::task::spawn_blocking(move || app.dialog().file().set_file_name(name).blocking_save_file()).await?;
+    let chosen = tokio::task::spawn_blocking(move || -> Result<_> {
+        check_file_dialog()?;
+        Ok(app.dialog().file().set_file_name(name).blocking_save_file())
+    })
+    .await??;
     Ok(chosen.and_then(|path| path.into_path().ok()))
 }
 
@@ -1323,7 +1358,12 @@ fn open_picked_file(app: AppHandle, state: State<'_, AppState>, path: String) ->
 #[tauri::command]
 async fn pick_attachments(app: AppHandle, state: State<'_, AppState>) -> Result<Vec<String>> {
     use tauri_plugin_dialog::DialogExt;
-    let picked = tokio::task::spawn_blocking(move || app.dialog().file().blocking_pick_files()).await?.unwrap_or_default();
+    let picked = tokio::task::spawn_blocking(move || -> Result<_> {
+        check_file_dialog()?;
+        Ok(app.dialog().file().blocking_pick_files())
+    })
+    .await??
+    .unwrap_or_default();
     let paths: Vec<String> = picked.into_iter().filter_map(|p| p.into_path().ok()).map(|p| p.to_string_lossy().into_owned()).collect();
     let conn = db::lock(&state.db);
     for path in &paths {
