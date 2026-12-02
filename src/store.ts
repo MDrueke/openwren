@@ -76,6 +76,10 @@ interface State {
   filters: SearchFilters;
   /** The open draft, or null when the composer is closed. */
   draft: Draft | null;
+  /** Put the cursor in the composer when it opens. Not when a draft is only selected in the list. */
+  composeFocus: boolean;
+  /** Discards the draft open in the composer, as its bin button does; set while the composer is open. */
+  discardOpenDraft: (() => Promise<void>) | null;
   /** Drafts saved on this computer, newest first. */
   drafts: StoredDraft[];
   dialog: "add-account" | "settings" | null;
@@ -137,11 +141,13 @@ interface State {
   /** The latest request to open the reply box above the open message (Reply, Reply all); `n` counts them. */
   replyRequest: { n: number; everyone: boolean };
   openReply: (everyone?: boolean) => void;
-  closeCompose: () => void;
+  /** Close the composer, if it still shows `draft`: a slow discard must not close a draft opened since. */
+  closeCompose: (draft: Draft) => void;
   /** Keep a draft on this computer. Returns its id. */
   saveDraft: (draft: Draft) => Promise<number>;
   deleteDraft: (id: number) => Promise<void>;
-  openDraft: (id: number) => void;
+  /** Show a draft in the composer; `edit` also puts the cursor in it. */
+  openDraft: (id: number, edit?: boolean) => void;
   toggleFavorite: (folder: Folder) => Promise<void>;
   markFolderRead: (folder: Folder) => Promise<void>;
   syncNow: () => void;
@@ -361,6 +367,8 @@ export const useStore = create<State>((set, get) => {
     query: "",
     filters: noFilters,
     draft: null,
+    composeFocus: true,
+    discardOpenDraft: null,
     drafts: [],
     replyRequest: { n: 0, everyone: false },
     dialog: null,
@@ -625,7 +633,7 @@ export const useStore = create<State>((set, get) => {
         get().setDialog("add-account");
         return;
       }
-      set({ draft: { accountId, to: "", cc: "", bcc: "", subject: "", html: "", quote: "", inReplyTo: null, references: null, attachments: [], isReply: false, ...seed } });
+      set({ draft: { accountId, to: "", cc: "", bcc: "", subject: "", html: "", quote: "", inReplyTo: null, references: null, attachments: [], isReply: false, ...seed }, composeFocus: true });
     },
 
     openLink: (url) => {
@@ -660,7 +668,7 @@ export const useStore = create<State>((set, get) => {
       });
     },
 
-    closeCompose: () => set({ draft: null }),
+    closeCompose: (draft) => set((s) => (s.draft === draft ? { draft: null } : {})),
 
     saveDraft: async (draft) => {
       const { id, messageId, ...content } = draft;
@@ -674,9 +682,9 @@ export const useStore = create<State>((set, get) => {
       await backend.deleteDraft(id);
     },
 
-    openDraft: (id) => {
+    openDraft: (id, edit = false) => {
       const draft = get().drafts.find((d) => d.id === id);
-      if (draft) set({ draft, messageId: null, selected: [], detail: null, detailError: null, thread: [] });
+      if (draft) set({ draft, composeFocus: edit, messageId: null, selected: [], detail: null, detailError: null, thread: [] });
     },
 
     toggleFavorite: async (folder) => {

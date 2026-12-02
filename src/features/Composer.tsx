@@ -1,7 +1,7 @@
 import { IconClock, IconPaperclip, IconSend, IconTrash, IconX } from "@tabler/icons-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { backend, errorText } from "../backend";
-import { RichText } from "../components/RichText";
+import { RichText, focusRichText } from "../components/RichText";
 import { Button, IconButton, Menu } from "../components/ui";
 import { fileSize } from "../lib/search";
 import { signatureHtml } from "../lib/signature";
@@ -160,6 +160,11 @@ function Recipients({ name, value, onChange, autoFocus }: { name: string; value:
   );
 }
 
+/** Put the cursor in the text of the open composer. */
+export function focusComposerText() {
+  focusRichText(document.querySelector('[aria-label="New message"]'));
+}
+
 /** Unix seconds for the next occurrence of `weekday` (0 = Sunday, or null for tomorrow) at 8:00. */
 function morning(weekday: number | null): number {
   const d = new Date();
@@ -175,6 +180,8 @@ export function Composer({ className }: { className: string }) {
   const closeCompose = useStore((s) => s.closeCompose);
   const send = useStore((s) => s.send);
   const deleteDraft = useStore((s) => s.deleteDraft);
+  // A draft selected in the list is shown without the cursor in it, so the list keys still work.
+  const [focus] = useState(() => useStore.getState().composeFocus);
 
   const [accountId, setAccountId] = useState(draft.accountId);
   const [to, setTo] = useState(draft.to);
@@ -220,8 +227,16 @@ export function Composer({ className }: { className: string }) {
   async function discard() {
     await finish();
     if (draftId.current !== undefined) await deleteDraft(draftId.current);
-    closeCompose();
+    closeCompose(draft);
   }
+
+  // Delete in the draft list discards the open draft the same way, after any save under way.
+  const discardRef = useRef(discard);
+  discardRef.current = discard;
+  useEffect(() => {
+    useStore.setState({ discardOpenDraft: () => discardRef.current() });
+    return () => useStore.setState({ discardOpenDraft: null });
+  }, []);
 
   async function attach() {
     try {
@@ -300,7 +315,7 @@ export function Composer({ className }: { className: string }) {
           </button>
         )}
       </label>
-      <Recipients name="To" value={to} onChange={edited(setTo)} autoFocus={draft.to === ""} />
+      <Recipients name="To" value={to} onChange={edited(setTo)} autoFocus={focus && draft.to === ""} />
       {showCopies && (
         <>
           <Recipients name="Cc" value={cc} onChange={edited(setCc)} />
@@ -355,7 +370,7 @@ export function Composer({ className }: { className: string }) {
         className="mt-2.5 min-h-40 flex-1"
         label="Message"
         initial={draft.html}
-        autoFocus={draft.to !== ""}
+        autoFocus={focus && draft.to !== ""}
         onChange={(value) => {
           if (value === html.current) return; // the editor also reports its starting text
           html.current = value;
