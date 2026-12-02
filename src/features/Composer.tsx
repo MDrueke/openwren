@@ -290,46 +290,8 @@ export function Composer({ className }: { className: string }) {
         </p>
       )}
 
-      <RichText
-        className="mt-2.5 min-h-40 flex-1"
-        label="Message"
-        initial={draft.html}
-        autoFocus={draft.to !== ""}
-        onChange={(value) => {
-          if (value === html.current) return; // the editor also reports its starting text
-          html.current = value;
-          touch();
-        }}
-        toolbarEnd={
-          <>
-            <button type="button" onClick={() => void attach()} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink2 hover:bg-hover">
-              <IconPaperclip size={16} /> Attach
-            </button>
-            <label className="flex items-center gap-1 text-[13px] text-ink2">
-              <IconSignature size={16} />
-              <span className="sr-only">Signature</span>
-              <select
-                value={signatureId ?? ""}
-                onChange={(e) => setSignatureId(e.target.value ? Number(e.target.value) : null)}
-                className="bg-transparent text-ink outline-none"
-                aria-label="Signature"
-              >
-                <option value="">No signature</option>
-                {signatures.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        }
-      />
-
-      {signature && <div className="rich selectable mt-2 flex-none border-t border-dashed border-edge pt-2.5 text-ink2" dangerouslySetInnerHTML={{ __html: signatureHtml(signature) }} />}
-      {draft.quote && <p className="mt-2 flex-none text-xs text-ink3">The original message is included below your text.</p>}
       {(files.length > 0 || forwarded.length > 0) && (
-        <div className="mt-3 flex flex-none flex-wrap gap-2">
+        <div className="mt-2.5 flex flex-none flex-wrap gap-2">
           {forwarded.map((item) => (
             <span key={`fw-${item.index}`} className="inline-flex items-center gap-1.5 rounded-[10px] border border-edge py-1 pr-1 pl-2.5 text-ink2" title="From the forwarded message">
               <IconPaperclip size={15} />
@@ -368,6 +330,45 @@ export function Composer({ className }: { className: string }) {
           ))}
         </div>
       )}
+
+      <RichText
+        className="mt-2.5 min-h-40 flex-1"
+        label="Message"
+        initial={draft.html}
+        autoFocus={draft.to !== ""}
+        onChange={(value) => {
+          if (value === html.current) return; // the editor also reports its starting text
+          html.current = value;
+          touch();
+        }}
+        toolbarEnd={
+          <>
+            <button type="button" onClick={() => void attach()} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink2 hover:bg-hover">
+              <IconPaperclip size={16} /> Attach
+            </button>
+            <label className="flex items-center gap-1 text-[13px] text-ink2">
+              <IconSignature size={16} />
+              <span className="sr-only">Signature</span>
+              <select
+                value={signatureId ?? ""}
+                onChange={(e) => setSignatureId(e.target.value ? Number(e.target.value) : null)}
+                className="bg-transparent text-ink outline-none"
+                aria-label="Signature"
+              >
+                <option value="">No signature</option>
+                {signatures.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        }
+      />
+
+      {signature && <div className="rich selectable mt-2 flex-none border-t border-dashed border-edge pt-2.5 text-ink2" dangerouslySetInnerHTML={{ __html: signatureHtml(signature) }} />}
+      {draft.quote && <p className="mt-2 flex-none text-xs text-ink3">The original message is included below your text.</p>}
     </section>
   );
 }
