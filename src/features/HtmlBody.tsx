@@ -16,9 +16,43 @@ export function imageSenders(setting: string | undefined): string[] {
 }
 
 /** The mail frame, if it has the keyboard; then key presses go to it instead of the window. */
-export function focusedMessageFrame(): HTMLIFrameElement | null {
+function focusedMessageFrame(): HTMLIFrameElement | null {
   const focused = document.activeElement;
   return focused instanceof HTMLIFrameElement && focused.dataset.mailFrame !== undefined ? focused : null;
+}
+
+/** Keys the shortcuts use without Ctrl, Alt or Super; the same list as `PLAIN` in frame_keys.rs. */
+const PLAIN_SHORTCUT_KEYS = ["Delete", "Insert", "Backspace", "F5", "F9"];
+
+/** A key as a shortcut could use it. */
+export interface ShortcutKey {
+  key: string;
+  ctrlKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  metaKey: boolean;
+}
+
+/**
+ * While the mail frame has the keyboard, key presses never reach the window's shortcut
+ * listeners. This hands such a key to them. They may only see keys that can be shortcuts: the
+ * arrow keys and typing stay with the mail. A listener that acts on a key prevents its default;
+ * only then does the window take the keyboard back, since the shortcut acts on the window and may
+ * replace the frame (Ctrl+N opens the composer in its place; React does that after this returns).
+ * Returns whether a shortcut used the key.
+ *
+ * Keys reach this from two places: from a listener on the frame's document, which Chromium
+ * (WebView2 on Windows, the browser preview) calls, and from GTK on Linux (frame_keys.rs), since
+ * WebKit calls no listener in a frame that runs no scripts. Where both see a key, the first one to
+ * use it takes the keyboard back, so the other finds no focused frame and does nothing.
+ */
+export function passKeyFromFrame(k: ShortcutKey): boolean {
+  const frame = focusedMessageFrame();
+  if (!frame || !(k.ctrlKey || k.altKey || k.metaKey || PLAIN_SHORTCUT_KEYS.includes(k.key))) return false;
+  const { key, ctrlKey, shiftKey, altKey, metaKey } = k;
+  const used = !window.dispatchEvent(new KeyboardEvent("keydown", { key, ctrlKey, shiftKey, altKey, metaKey, cancelable: true }));
+  if (used) frame.blur();
+  return used;
 }
 
 /**
@@ -118,6 +152,10 @@ export function HtmlBody({ html, note, sender, confirmed }: { html: string; note
     const measure = () => setHeight(inner.documentElement.scrollHeight);
     measure();
     inner.querySelectorAll("img").forEach((i) => i.addEventListener("load", measure));
+    // Shortcuts keep working while the mail has the keyboard (see passKeyFromFrame).
+    inner.addEventListener("keydown", (e) => {
+      if (passKeyFromFrame(e)) e.preventDefault();
+    });
     // Links never navigate the frame; they open in the system browser.
     inner.addEventListener("click", (e) => {
       const link = (e.target as Element | null)?.closest?.("a[href]");
