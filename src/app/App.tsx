@@ -5,7 +5,7 @@ import { FolderPane } from "../features/FolderPane";
 import { MessageList } from "../features/MessageList";
 import { Onboarding } from "../features/Onboarding";
 import { ReadingPane } from "../features/ReadingPane";
-import { focusedMessageFrame } from "../features/HtmlBody";
+import { passKeyFromFrame } from "../features/HtmlBody";
 import { SourceView } from "../features/SourceView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Button } from "../components/ui";
@@ -14,7 +14,6 @@ import { useStore } from "../store";
 import { isMac, mod } from "../lib/keys";
 import { REPOSITORY } from "../lib/links";
 import { backend } from "../backend";
-import type { FrameKey } from "../backend";
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -59,22 +58,6 @@ function Resizer({ value, min, max, onChange, label }: { value: number; min: num
 function typing(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   return !!el && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName));
-}
-
-/**
- * A shortcut key reported by GTK (see frame_keys.rs). While the mail frame has the keyboard,
- * the window's listeners never got the key, so it is handed to them; otherwise they already had it.
- * A listener that acts on a key prevents its default. Only then does the window take the keyboard
- * back: the shortcut acts on the window and may replace the frame (Ctrl+N opens the composer in its
- * place), which React does after this returns. Keys no shortcut uses, such as Ctrl+C, leave the
- * keyboard in the mail, so the arrow keys still scroll it.
- */
-function replayFrameKey(k: FrameKey) {
-  const frame = focusedMessageFrame();
-  if (!frame) return;
-  const key = new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true });
-  const used = !window.dispatchEvent(key);
-  if (used) frame.blur();
 }
 
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */
@@ -206,7 +189,7 @@ export function App() {
   }, [init]);
 
   // Keys pressed while a message has the keyboard never reach this window (see frame_keys.rs).
-  useEffect(() => backend.onFrameKey(replayFrameKey), []);
+  useEffect(() => backend.onFrameKey((k) => passKeyFromFrame({ key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta })), []);
 
   const font = useStore((s) => fontChoice(s.settings.font));
   const systemFont = useStore((s) => s.systemFont);

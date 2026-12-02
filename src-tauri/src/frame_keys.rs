@@ -4,8 +4,9 @@
 //! key presses go to the frame and never reach the window's shortcut listener, and in
 //! WebKit no listener can be added to the frame from outside either. GTK sees every key
 //! before WebKit does, so the window reports shortcut keys to the interface here, which
-//! acts on them only while the message frame has the keyboard. The key still goes on to
-//! WebKit as usual, so copying a selection with Ctrl+C keeps working.
+//! acts on them only while the message frame has the keyboard (`passKeyFromFrame` in
+//! HtmlBody.tsx). The key still goes on to WebKit as usual, so copying a selection with Ctrl+C
+//! keeps working. Elsewhere (WebView2 on Windows) the page gets the keys from the frame itself.
 
 use serde::Serialize;
 
@@ -21,6 +22,7 @@ pub struct FrameKey {
 }
 
 /// Keys the shortcuts use without a modifier; plain typing is never passed on.
+/// The same list as `PLAIN_SHORTCUT_KEYS` in HtmlBody.tsx.
 const PLAIN: [&str; 5] = ["Delete", "Insert", "Backspace", "F5", "F9"];
 
 impl FrameKey {
