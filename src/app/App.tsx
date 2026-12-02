@@ -64,14 +64,17 @@ function typing(target: EventTarget | null): boolean {
 /**
  * A shortcut key reported by GTK (see frame_keys.rs). While the mail frame has the keyboard,
  * the window's listeners never got the key, so it is handed to them; otherwise they already had it.
- * The window takes the keyboard back first: the shortcut acts on the window, and may replace the
- * frame (Ctrl+N opens the composer in its place).
+ * A listener that acts on a key prevents its default. Only then does the window take the keyboard
+ * back: the shortcut acts on the window and may replace the frame (Ctrl+N opens the composer in its
+ * place), which React does after this returns. Keys no shortcut uses, such as Ctrl+C, leave the
+ * keyboard in the mail, so the arrow keys still scroll it.
  */
 function replayFrameKey(k: FrameKey) {
   const frame = focusedMessageFrame();
   if (!frame) return;
-  frame.blur();
-  window.dispatchEvent(new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true }));
+  const key = new KeyboardEvent("keydown", { key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta, cancelable: true });
+  const used = !window.dispatchEvent(key);
+  if (used) frame.blur();
 }
 
 /** Keyboard shortcuts, following Outlook's (PLAN.md 6.4). */
