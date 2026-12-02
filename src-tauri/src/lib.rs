@@ -4,6 +4,7 @@ pub mod blocked;
 pub mod db;
 pub mod drafts;
 pub mod error;
+pub mod frame_keys;
 pub mod imap;
 pub mod model;
 pub mod network;
@@ -1817,6 +1818,7 @@ pub fn run() {
             if !hidden {
                 show_window(app.handle());
             }
+            frame_keys::watch(app.handle());
             tauri::async_runtime::spawn(outbox_worker(app.handle().clone()));
             // After sleep or a network change, connections opened before fail and are made again.
             network::watch();

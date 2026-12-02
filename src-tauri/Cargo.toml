@@ -45,14 +45,16 @@ tauri-plugin-single-instance = "2.4.5"
 # Installs signed updates where the system has no package manager for it (AppImage, Windows, macOS).
 tauri-plugin-updater = "2"
 
-# Start at login. Linux writes its own autostart entry (src/autostart.rs).
 # Linux only. Each is already part of the Linux build through Tauri.
 [target.'cfg(target_os = "linux")'.dependencies]
 # Told about sleep and network changes (network.rs).
 gio = "0.18"
 # Asks the desktop portal whether it offers a file chooser (check_file_dialog in lib.rs).
 zbus = "5"
+# Shortcut keys while a message has the keyboard (src/frame_keys.rs).
+gtk = "0.18"
 
+# Start at login. Linux writes its own autostart entry (src/autostart.rs).
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 tauri-plugin-autostart = "2"
 

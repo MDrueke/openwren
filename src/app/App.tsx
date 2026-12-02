@@ -5,6 +5,7 @@ import { FolderPane } from "../features/FolderPane";
 import { MessageList } from "../features/MessageList";
 import { Onboarding } from "../features/Onboarding";
 import { ReadingPane } from "../features/ReadingPane";
+import { passKeyFromFrame } from "../features/HtmlBody";
 import { SourceView } from "../features/SourceView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Button } from "../components/ui";
@@ -187,6 +188,9 @@ export function App() {
     window.addEventListener("keydown", onShortcut);
     return () => window.removeEventListener("keydown", onShortcut);
   }, [init]);
+
+  // Keys pressed while a message has the keyboard never reach this window (see frame_keys.rs).
+  useEffect(() => backend.onFrameKey((k) => passKeyFromFrame({ key: k.key, ctrlKey: k.ctrl, shiftKey: k.shift, altKey: k.alt, metaKey: k.meta })), []);
 
   const font = useStore((s) => fontChoice(s.settings.font));
   const systemFont = useStore((s) => s.systemFont);
