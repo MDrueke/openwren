@@ -199,7 +199,7 @@ export function Composer({ className }: { className: string }) {
   async function discard() {
     await finish();
     if (draftId.current !== undefined) await deleteDraft(draftId.current);
-    closeCompose();
+    closeCompose(draft);
   }
 
   // Delete in the draft list discards the open draft the same way, after any save under way.

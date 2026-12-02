@@ -138,7 +138,8 @@ interface State {
   reply: (kind: "reply" | "reply-all" | "forward", html?: string) => void;
   /** Send a short reply to the open message straight from the reading pane. */
   quickReply: (text: string) => Promise<void>;
-  closeCompose: () => void;
+  /** Close the composer, if it still shows `draft`: a slow discard must not close a draft opened since. */
+  closeCompose: (draft: Draft) => void;
   /** Keep a draft on this computer. Returns its id. */
   saveDraft: (draft: Draft) => Promise<number>;
   deleteDraft: (id: number) => Promise<void>;
@@ -674,7 +675,7 @@ export const useStore = create<State>((set, get) => {
       else get().compose({ ...base, ...threading, to: [sender, notMe(m.toAddresses)].filter(Boolean).join(", "), cc: notMe(m.ccAddresses), subject: prefixed("Re", m.subject) });
     },
 
-    closeCompose: () => set({ draft: null }),
+    closeCompose: (draft) => set((s) => (s.draft === draft ? { draft: null } : {})),
 
     saveDraft: async (draft) => {
       const { id, messageId, ...content } = draft;
