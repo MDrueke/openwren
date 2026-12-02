@@ -209,7 +209,7 @@ export function ReadingPane() {
   const threadHidden = useStore((s) => s.settings.thread_collapsed === "yes");
   const setSetting = useStore((s) => s.setSetting);
   const cleaned = useMemo(() => (m?.html ? cleanMail(m.html, blockTrackers) : null), [m?.id, m?.html, blockTrackers]);
-  const { setFlags, moveMessages, deleteMessages, selectMessage, reply, openReply, setDialog, showToast, targets } = useStore.getState();
+  const { setFlags, moveMessages, deleteMessages, selectMessage, forward, openReply, setDialog, showToast, targets } = useStore.getState();
   const now = useMemo(() => new Date(), [m]);
 
   if (draft) return <Composer key={`${draft.id ?? "new"}-${draft.inReplyTo}-${draft.subject}`} className={shell} />;
@@ -285,7 +285,7 @@ export function ReadingPane() {
   // The right-click menu already knows how to do these; borrow them by name.
   const borrowed = (...labels: string[]) => messageMenu(m).filter((item) => item !== "divider" && "onSelect" in item && labels.includes(item.label));
   const moreItems: MenuItem[] = [
-    { label: "Reply all", icon: <IconArrowBackUpDouble size={16} />, onSelect: () => reply("reply-all") },
+    { label: "Reply all", icon: <IconArrowBackUpDouble size={16} />, onSelect: () => openReply(true) },
     { label: "Move to", icon: <IconFolderShare size={16} />, submenu: moveItems(m) },
     { custom: (close) => <CategoryRow m={m} close={close} /> },
     "divider",
@@ -328,12 +328,12 @@ export function ReadingPane() {
           {!isDraft && (
             <IconButton
               label="Reply"
-              onClick={openReply}
+              onClick={() => openReply()}
             >
               <IconArrowBackUp size={19} />
             </IconButton>
           )}
-          <IconButton label="Forward" onClick={() => reply("forward")}>
+          <IconButton label="Forward" onClick={forward}>
             <IconArrowForwardUp size={19} />
           </IconButton>
           <Menu label="More actions" align="right" button={<IconDots size={19} />} items={moreItems} />

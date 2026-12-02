@@ -5,7 +5,7 @@ import { RichText, focusRichText } from "../components/RichText";
 import { IconButton } from "../components/ui";
 import { mod } from "../lib/keys";
 import { signatureHtml } from "../lib/signature";
-import { replyDraft, useStore } from "../store";
+import { replyDraft, replyRecipients, useStore } from "../store";
 import type { Draft, MessageDetail } from "../types";
 import { AttachButton, FileChip, SignatureSelect, useDraftSaving, useSignature } from "./composeParts";
 
@@ -19,8 +19,8 @@ function savedReply(m: MessageDetail): Draft | undefined {
 }
 
 /**
- * The reply box above a message. It starts as one line; clicking it, the Reply button or
- * Ctrl+R opens the same editor the composer uses, saved as a draft as you type. Cc, Bcc and
+ * The reply box above a message. It starts as one line; clicking it, Reply (Ctrl+R) or Reply all
+ * (Ctrl+Shift+R) opens the same editor the composer uses, saved as a draft as you type. Bcc and
  * sending later are in the full composer, which carries on with the same draft.
  */
 export function InlineReply({ m }: { m: MessageDetail }) {
@@ -35,11 +35,13 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   const compose = useStore((s) => s.compose);
   const showToast = useStore((s) => s.showToast);
   const replyRequest = useStore((s) => s.replyRequest);
+  const own = useStore((s) => s.accounts.find((a) => a.id === m.accountId)?.address ?? "");
 
   const [start] = useState(() => savedReply(m) ?? replyDraft(m));
   // A saved reply comes back open, but without the cursor: just looking at the message must
   // leave the keyboard with the message list. Opening it yourself puts the cursor in it.
   const [open, setOpen] = useState<"closed" | "restored" | "asked">(start.id !== undefined ? "restored" : "closed");
+  const [recipients, setRecipients] = useState({ to: start.to, cc: start.cc });
   const [files, setFiles] = useState(start.attachments);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -47,14 +49,20 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   const box = useRef<HTMLDivElement>(null);
 
   const { signatures, signatureId, setSignatureId, chosenId, signature } = useSignature(start.accountId, true, start.signatureId);
-  const snapshot = (): Draft => ({ ...start, html: html.current, attachments: files, signatureId: chosenId });
+  const snapshot = (): Draft => ({ ...start, ...recipients, html: html.current, attachments: files, signatureId: chosenId });
   const { draftId, saved, touch, finish, resume, current } = useDraftSaving(start.id, snapshot);
 
-  // The Reply button and Ctrl+R open the box; only requests made while this message is open count.
-  const seen = useRef(replyRequest);
+  // Reply and Reply all open the box; only requests made while this message is open count.
+  // Each one also decides who the answer goes to; what is already written stays.
+  const seen = useRef(replyRequest.n);
   useEffect(() => {
-    if (replyRequest === seen.current) return;
-    seen.current = replyRequest;
+    if (replyRequest.n === seen.current) return;
+    seen.current = replyRequest.n;
+    const wanted = replyRecipients(m, replyRequest.everyone, own);
+    if (wanted.to !== recipients.to || wanted.cc !== recipients.cc) {
+      setRecipients(wanted);
+      if (html.current || draftId.current !== undefined) touch();
+    }
     if (open === "closed") setOpen("asked");
     else focusEditor();
   }, [replyRequest, open]);
@@ -106,7 +114,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   }
 
   // A reply saved from the full composer may have copies; they go along, so they are shown.
-  const to = [start.to, start.cc && `cc ${start.cc}`, start.bcc && `bcc ${start.bcc}`].filter(Boolean).join(", ");
+  const to = [recipients.to, recipients.cc && `cc ${recipients.cc}`, start.bcc && `bcc ${start.bcc}`].filter(Boolean).join(", ");
 
   if (open === "closed") {
     return (
@@ -140,6 +148,22 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
         <span className="min-w-0 flex-1 truncate">To {to}</span>
         <span role="status">{saved ? "Draft saved" : ""}</span>
       </div>
+      {/* Attachments above the text, as in the reading pane and the composer. */}
+      {files.length > 0 && (
+        <div className="mb-2.5 flex flex-wrap gap-2">
+          {files.map((path) => (
+            <FileChip
+              key={path}
+              path={path}
+              onError={(e) => setError(errorText(e))}
+              onRemove={() => {
+                setFiles((f) => f.filter((p) => p !== path));
+                touch();
+              }}
+            />
+          ))}
+        </div>
+      )}
       <RichText
         className="max-h-[60vh] min-h-48"
         label={`Reply to ${m.fromName || m.fromAddress}`}
@@ -165,21 +189,6 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
         }
       />
       {signature && <div className="rich selectable mt-2 flex-none border-t border-dashed border-edge pt-2.5 text-ink2" dangerouslySetInnerHTML={{ __html: signatureHtml(signature) }} />}
-      {files.length > 0 && (
-        <div className="mt-3 flex flex-wrap gap-2">
-          {files.map((path) => (
-            <FileChip
-              key={path}
-              path={path}
-              onError={(e) => setError(errorText(e))}
-              onRemove={() => {
-                setFiles((f) => f.filter((p) => p !== path));
-                touch();
-              }}
-            />
-          ))}
-        </div>
-      )}
       {error && (
         <p className="selectable mt-2 rounded-[10px] bg-canvas px-3 py-2 text-[13px] text-danger" role="alert">
           {error}
