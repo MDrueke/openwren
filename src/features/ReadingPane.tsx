@@ -303,7 +303,7 @@ export function ReadingPane() {
       .catch((e) => showToast(errorText(e)));
 
   return (
-    <section className={`${shell} flex flex-col px-7 pt-3 pb-5`} aria-label="Reading pane">
+    <section className={`${shell} flex flex-col px-7 pt-3 ${isDraft ? "pb-5" : ""}`} aria-label="Reading pane">
       {/* The three everyday actions on the left; filing on the right; everything else under "More". */}
       <div className="mb-2.5 -ml-1.5 flex flex-none items-center gap-0.5 text-ink2" role="toolbar" aria-label="Message actions">
         <IconButton label="Archive" onClick={() => void moveMessages([m.id], { role: "archive" })}>
@@ -378,8 +378,6 @@ export function ReadingPane() {
         </div>
       )}
 
-      {!isDraft && <InlineReply key={`reply-${m.id}`} m={m} />}
-
       <div className="mb-4 flex flex-none items-center gap-3">
         <Avatar name={m.fromName} address={m.fromAddress} auth={m.auth} accountId={m.accountId} />
         <div className="min-w-0 flex-1">
@@ -432,6 +430,12 @@ export function ReadingPane() {
         </div>
       )}
 
+      {/* The reply box stays at the bottom of the pane while the message scrolls behind it. */}
+      {!isDraft && (
+        <div className="sticky bottom-0 z-10 -mx-7 mt-auto flex-none bg-card px-7 pt-4 pb-4">
+          <InlineReply key={`reply-${m.id}`} m={m} />
+        </div>
+      )}
     </section>
   );
 }

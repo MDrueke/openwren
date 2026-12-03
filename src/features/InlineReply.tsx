@@ -19,9 +19,11 @@ function savedReply(m: MessageDetail): Draft | undefined {
 }
 
 /**
- * The reply box above a message. It starts as one line; clicking it, Reply (Ctrl+R) or Reply all
- * (Ctrl+Shift+R) opens the same editor the composer uses, saved as a draft as you type. Bcc and
- * sending later are in the full composer, which carries on with the same draft.
+ * The reply box at the bottom of the reading pane, where it stays while the message scrolls. It
+ * starts as one line; clicking it, Reply (Ctrl+R) or Reply all (Ctrl+Shift+R) opens the same
+ * editor the composer uses, saved as a draft as you type. Left empty, it goes back to one line
+ * when you click elsewhere. Bcc and sending later are in the full composer, which carries on
+ * with the same draft.
  */
 export function InlineReply({ m }: { m: MessageDetail }) {
   // A new box after sending or discarding, so nothing of the old one is left.
@@ -66,13 +68,19 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
     if (open === "closed") setOpen("asked");
     else focusEditor();
   }, [replyRequest, open]);
-  useEffect(() => {
-    if (open === "asked") box.current?.scrollIntoView({ block: "nearest" });
-  }, [open]);
-
   function focusEditor() {
     focusRichText(box.current);
-    box.current?.scrollIntoView({ block: "nearest" });
+  }
+
+  /** Back to one line when the box is left with nothing in it, so it stops covering the message. */
+  function leave(e: React.FocusEvent) {
+    if (box.current?.contains(e.relatedTarget)) return;
+    // After the click has landed: a file dialog or another window taking focus is not leaving.
+    setTimeout(() => {
+      if (!document.hasFocus() || box.current?.contains(document.activeElement)) return;
+      if (busy || html.current || files.length > 0 || draftId.current !== undefined) return;
+      setOpen("closed");
+    });
   }
 
   async function submit() {
@@ -121,7 +129,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
       <button
         type="button"
         onClick={() => setOpen("asked")}
-        className="mb-4 flex w-full flex-none items-center gap-2 rounded-[14px] border border-edge px-4 py-2.5 text-left text-ink3 hover:border-line"
+        className="flex w-full flex-none items-center gap-2 rounded-[14px] border border-edge px-4 py-2.5 text-left text-ink3 hover:border-line"
       >
         <IconCornerUpLeft size={17} stroke={1.6} />
         <span className="truncate">Reply to {m.fromName || m.fromAddress}</span>
@@ -132,7 +140,8 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   return (
     <div
       ref={box}
-      className="mb-5 flex flex-none flex-col rounded-[14px] border border-line px-4 pt-3 pb-2.5"
+      className="flex max-h-[70vh] flex-none flex-col overflow-y-auto rounded-[14px] border border-line px-4 pt-3 pb-2.5"
+      onBlur={leave}
       aria-label={`Reply to ${m.fromName || m.fromAddress}`}
       role="group"
       // Capture: send before the editor turns Ctrl+Enter into a line break.
@@ -165,7 +174,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
         </div>
       )}
       <RichText
-        className="max-h-[60vh] min-h-48"
+        className="max-h-[40vh] min-h-28 flex-none"
         label={`Reply to ${m.fromName || m.fromAddress}`}
         initial={start.html}
         autoFocus={open === "asked"}
