@@ -1,4 +1,4 @@
-import { IconAlertTriangle, IconFlag, IconPaperclip, IconPin, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
+import { IconAlertTriangle, IconFlag, IconMenu2, IconPaperclip, IconPin, IconSearch, IconTrash, IconX } from "@tabler/icons-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Avatar, CategoryDot, ContextMenu, IconButton, Marked } from "../components/ui";
 import { groupLabel, shortTime } from "../lib/dates";
@@ -137,7 +137,7 @@ function DraftRow({ d, now }: { d: StoredDraft; now: Date }) {
   );
 }
 
-export function MessageList({ width }: { width: number }) {
+export function MessageList({ width, onShowFolders }: { width: number; onShowFolders?: () => void }) {
   const items = useStore((s) => s.items);
   const pinned = useStore((s) => s.pinned);
   const hasMore = useStore((s) => s.hasMore);
@@ -188,7 +188,14 @@ export function MessageList({ width }: { width: number }) {
   return (
     <section className="flex flex-none flex-col overflow-hidden bg-card" style={{ width }} aria-label="Messages">
       <div className="flex-none border-b border-edge px-4 pt-3.5 pb-3">
-        <label className={`flex h-9 items-center gap-2 rounded-lg px-3 ${typed ? "bg-card ring-1 ring-line" : "bg-canvas focus-within:bg-card focus-within:ring-1 focus-within:ring-line"}`}>
+        <div className="flex items-center gap-1.5">
+        {/* In a narrow window the folder pane is tucked away; this brings it back. */}
+        {onShowFolders && (
+          <IconButton label="Folders" className="-ml-1.5 flex-none" onClick={onShowFolders}>
+            <IconMenu2 size={19} />
+          </IconButton>
+        )}
+        <label className={`flex h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 ${typed ? "bg-card ring-1 ring-line" : "bg-canvas focus-within:bg-card focus-within:ring-1 focus-within:ring-line"}`}>
           <IconSearch size={16} className="flex-none text-ink3" />
           <input
             ref={search}
@@ -208,6 +215,7 @@ export function MessageList({ width }: { width: number }) {
             <span className="flex-none text-[11px] text-ink3">{MOD} K</span>
           )}
         </label>
+        </div>
         {query ? (
           <>
             <SearchChips />

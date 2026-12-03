@@ -1,3 +1,4 @@
+import { IconArrowLeft } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import { AddAccount } from "../features/AddAccount";
 import { Settings } from "../features/Settings";
@@ -13,6 +14,20 @@ import { useStore } from "../store";
 import { isMac, mod } from "../lib/keys";
 import { REPOSITORY } from "../lib/links";
 import { backend } from "../backend";
+
+/** Window widths, in CSS pixels, from which the folder pane and the reading pane get a place of their own. */
+const FOLDERS_FROM = 900;
+const TWO_PANES_FROM = 640;
+
+function useWindowWidth(): number {
+  const [width, setWidth] = useState(window.innerWidth);
+  useEffect(() => {
+    const onResize = () => setWidth(window.innerWidth);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+  return width;
+}
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -209,18 +224,69 @@ export function App() {
 
   const [folderWidth, setFolderWidth] = useState(220);
   const [listWidth, setListWidth] = useState(340);
+  // A narrow window (half a laptop screen, say) cannot hold three panes: first the folder
+  // pane gives way to a drawer, then the list and the message take turns.
+  const windowWidth = useWindowWidth();
+  const drawer = windowWidth < FOLDERS_FROM;
+  const onePane = windowWidth < TWO_PANES_FROM;
+  const reading = useStore((s) => s.messageId !== null || s.draft !== null);
+  const closeMessage = useStore((s) => s.closeMessage);
+  const [foldersOpen, setFoldersOpen] = useState(false);
+  // Choosing a folder, writing a mail or opening Settings from the drawer puts it away.
+  useEffect(() => setFoldersOpen(false), [folderId, dialog, reading, drawer]);
+  useEffect(() => {
+    if (!foldersOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFoldersOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [foldersOpen]);
+  // The reading pane keeps at least 360 px beside the list.
+  const listMax = drawer ? Math.max(260, Math.min(560, windowWidth - 360)) : 560;
+  const showFolders = drawer ? () => setFoldersOpen(true) : undefined;
+  const readingPane = (
+    <ErrorBoundary what="This message" resetKey={messageId}>
+      <ReadingPane />
+    </ErrorBoundary>
+  );
   return (
     <div className="relative flex h-full flex-col">
-      <main className="flex min-h-0 flex-1 bg-card">
-        <FolderPane width={folderWidth} />
-        <Resizer value={folderWidth} min={160} max={360} onChange={setFolderWidth} label="Resize folder pane" />
-        <ErrorBoundary what="The message list" resetKey={folderId}>
-          <MessageList width={listWidth} />
-        </ErrorBoundary>
-        <Resizer value={listWidth} min={260} max={560} onChange={setListWidth} label="Resize message list" />
-        <ErrorBoundary what="This message" resetKey={messageId}>
-          <ReadingPane />
-        </ErrorBoundary>
+      <main className="relative flex min-h-0 flex-1 bg-card">
+        {!drawer && (
+          <>
+            <FolderPane width={folderWidth} />
+            <Resizer value={folderWidth} min={160} max={360} onChange={setFolderWidth} label="Resize folder pane" />
+          </>
+        )}
+        {drawer && foldersOpen && (
+          <div className="absolute inset-0 z-10 flex bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && setFoldersOpen(false)}>
+            <div className="flex shadow-xl">
+              <FolderPane width={Math.min(folderWidth, windowWidth - 56)} />
+            </div>
+          </div>
+        )}
+        {onePane && reading ? (
+          <div className="flex min-w-0 flex-1 flex-col">
+            <div className="flex-none border-b border-edge px-2 py-1.5">
+              <button type="button" onClick={closeMessage} className="inline-flex h-8 items-center gap-1.5 rounded-lg pr-3 pl-2 text-ink2 hover:bg-hover">
+                <IconArrowLeft size={18} stroke={1.6} />
+                Back
+              </button>
+            </div>
+            {readingPane}
+          </div>
+        ) : (
+          <>
+            <ErrorBoundary what="The message list" resetKey={folderId}>
+              <MessageList width={onePane ? windowWidth : Math.min(listWidth, listMax)} onShowFolders={showFolders} />
+            </ErrorBoundary>
+            {!onePane && (
+              <>
+                <Resizer value={Math.min(listWidth, listMax)} min={260} max={listMax} onChange={setListWidth} label="Resize message list" />
+                {readingPane}
+              </>
+            )}
+          </>
+        )}
       </main>
       {welcome && <Onboarding />}
       {!welcome && !dialog && <WhatsNewDialog />}
