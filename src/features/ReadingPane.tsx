@@ -400,16 +400,8 @@ export function ReadingPane() {
       {warnings.length > 0 && <Warning key={`warning-${m.id}`} id={m.id} reasons={warnings} />}
       {m.unsubscribe && !isDraft && <Unsubscribe key={`unsubscribe-${m.id}`} sender={m.fromName} kind={m.unsubscribe} to={m.unsubscribeTo ?? "the sender"} />}
 
-      {m.html ? (
-        <HtmlBody key={`body-${m.id}`} sender={m.fromAddress} confirmed={senderConfirmed(m.auth, authServer)} html={cleaned?.html ?? m.html} note={trackerNote(cleaned?.pixels ?? 0, cleaned?.links ?? 0)} />
-      ) : (
-        <div className="selectable leading-relaxed whitespace-pre-wrap">
-          <PlainText text={m.plain} query={query} />
-        </div>
-      )}
-
       {m.attachments.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mb-4 flex flex-wrap gap-2">
           {m.attachments.map((a, i) => (
             // Clicking the name opens the file; the arrow offers to save it.
             <div key={`${a.name}-${i}`} className="inline-flex items-center rounded-[10px] border border-edge text-ink2">
@@ -427,6 +419,14 @@ export function ReadingPane() {
               />
             </div>
           ))}
+        </div>
+      )}
+
+      {m.html ? (
+        <HtmlBody key={`body-${m.id}`} sender={m.fromAddress} confirmed={senderConfirmed(m.auth, authServer)} html={cleaned?.html ?? m.html} note={trackerNote(cleaned?.pixels ?? 0, cleaned?.links ?? 0)} />
+      ) : (
+        <div className="selectable leading-relaxed whitespace-pre-wrap">
+          <PlainText text={m.plain} query={query} />
         </div>
       )}
 
