@@ -39,6 +39,8 @@ export function InlineReply({ m }: { m: MessageDetail }) {
   // A new box after sending or discarding, so nothing of the old one is left.
   const [round, setRound] = useState(0);
   const [waiting, setWaiting] = useState(() => leaving.has(replyKey(m)));
+  // Reply or Reply all pressed while waiting is not lost: the box counts requests from here on.
+  const [since] = useState(() => useStore.getState().replyRequest.n);
   useEffect(() => {
     const save = leaving.get(replyKey(m));
     if (!save) return setWaiting(false);
@@ -57,10 +59,11 @@ export function InlineReply({ m }: { m: MessageDetail }) {
       </div>
     );
   }
-  return <ReplyBox key={round} m={m} onDone={() => setRound((r) => r + 1)} />;
+  return <ReplyBox key={round} m={m} since={round === 0 ? since : undefined} onDone={() => setRound((r) => r + 1)} />;
 }
 
-function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
+/** `since`: the number of reply requests when the message was opened, if the box could only be shown later. */
+function ReplyBox({ m, since, onDone }: { m: MessageDetail; since?: number; onDone: () => void }) {
   const send = useStore((s) => s.send);
   const deleteDraft = useStore((s) => s.deleteDraft);
   const compose = useStore((s) => s.compose);
@@ -71,7 +74,10 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   const [start] = useState(() => savedReply(m) ?? replyDraft(m));
   // A saved reply comes back open, but without the cursor: just looking at the message must
   // leave the keyboard with the message list. Opening it yourself puts the cursor in it.
-  const [open, setOpen] = useState<"closed" | "restored" | "asked">(start.id !== undefined ? "restored" : "closed");
+  // Reply pressed before the box could be shown asks for the cursor like any other request.
+  const [open, setOpen] = useState<"closed" | "restored" | "asked">(() =>
+    start.id === undefined ? "closed" : since !== undefined && since !== useStore.getState().replyRequest.n ? "asked" : "restored",
+  );
   const [recipients, setRecipients] = useState({ to: start.to, cc: start.cc });
   const [files, setFiles] = useState(start.attachments);
   const [busy, setBusy] = useState(false);
@@ -97,7 +103,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
 
   // Reply and Reply all open the box; only requests made while this message is open count.
   // Each one also decides who the answer goes to; what is already written stays.
-  const seen = useRef(replyRequest.n);
+  const seen = useRef(since ?? replyRequest.n);
   useEffect(() => {
     if (replyRequest.n === seen.current) return;
     seen.current = replyRequest.n;
