@@ -5,6 +5,7 @@
 - Outlook accounts can be added: choose Outlook in "Add account" and sign in with Microsoft in your browser. This is for Outlook.com, Hotmail, Live and Microsoft 365 addresses, which accept no password for mail. Work and school accounts may need their administrator's approval first.
 - Typing a Microsoft address on the IMAP tab points to the Outlook sign-in.
 - An account whose saved browser sign-in was cancelled now says so, and asks you to remove and add it again.
+- Keyboard shortcuts keep working after a click into a message. Before, they stopped until you clicked somewhere else.
 
 ## 0.1.12
 
