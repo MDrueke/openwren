@@ -232,8 +232,8 @@ export function App() {
   const reading = useStore((s) => s.messageId !== null || s.draft !== null);
   const closeMessage = useStore((s) => s.closeMessage);
   const [foldersOpen, setFoldersOpen] = useState(false);
-  // Choosing a folder, writing a mail or opening Settings from the drawer puts it away.
-  useEffect(() => setFoldersOpen(false), [folderId, dialog, reading, drawer]);
+  // The drawer is put away by what is chosen in it (see onChoose below), and when the window grows.
+  useEffect(() => setFoldersOpen(false), [drawer]);
   useEffect(() => {
     if (!foldersOpen) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && setFoldersOpen(false);
@@ -243,11 +243,6 @@ export function App() {
   // The reading pane keeps at least 360 px beside the list.
   const listMax = drawer ? Math.max(260, Math.min(560, windowWidth - 360)) : 560;
   const showFolders = drawer ? () => setFoldersOpen(true) : undefined;
-  const readingPane = (
-    <ErrorBoundary what="This message" resetKey={messageId}>
-      <ReadingPane />
-    </ErrorBoundary>
-  );
   return (
     <div className="relative flex h-full flex-col">
       <main className="relative flex min-h-0 flex-1 bg-card">
@@ -260,33 +255,29 @@ export function App() {
         {drawer && foldersOpen && (
           <div className="absolute inset-0 z-10 flex bg-black/30" onMouseDown={(e) => e.target === e.currentTarget && setFoldersOpen(false)}>
             <div className="flex shadow-xl">
-              <FolderPane width={Math.min(folderWidth, windowWidth - 56)} />
+              <FolderPane width={Math.min(folderWidth, windowWidth - 56)} onChoose={() => setFoldersOpen(false)} />
             </div>
           </div>
         )}
-        {onePane && reading ? (
-          <div className="flex min-w-0 flex-1 flex-col">
+        {/* Both panes stay mounted at every width, so resizing the window keeps a mail being
+            written and the place in the list. With one pane, the other is only hidden. */}
+        <ErrorBoundary what="The message list" resetKey={folderId}>
+          <MessageList width={onePane ? windowWidth : Math.min(listWidth, listMax)} covered={onePane && reading} onShowFolders={showFolders} />
+        </ErrorBoundary>
+        {!onePane && <Resizer value={Math.min(listWidth, listMax)} min={260} max={listMax} onChange={setListWidth} label="Resize message list" />}
+        <div className={onePane && !reading ? "hidden" : "flex min-w-0 flex-1 flex-col"}>
+          {onePane && (
             <div className="flex-none border-b border-edge px-2 py-1.5">
               <button type="button" onClick={closeMessage} className="inline-flex h-8 items-center gap-1.5 rounded-lg pr-3 pl-2 text-ink2 hover:bg-hover">
                 <IconArrowLeft size={18} stroke={1.6} />
                 Back
               </button>
             </div>
-            {readingPane}
-          </div>
-        ) : (
-          <>
-            <ErrorBoundary what="The message list" resetKey={folderId}>
-              <MessageList width={onePane ? windowWidth : Math.min(listWidth, listMax)} onShowFolders={showFolders} />
-            </ErrorBoundary>
-            {!onePane && (
-              <>
-                <Resizer value={Math.min(listWidth, listMax)} min={260} max={listMax} onChange={setListWidth} label="Resize message list" />
-                {readingPane}
-              </>
-            )}
-          </>
-        )}
+          )}
+          <ErrorBoundary what="This message" resetKey={messageId}>
+            <ReadingPane />
+          </ErrorBoundary>
+        </div>
       </main>
       {welcome && <Onboarding />}
       {!welcome && !dialog && <WhatsNewDialog />}

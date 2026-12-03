@@ -137,7 +137,11 @@ function DraftRow({ d, now }: { d: StoredDraft; now: Date }) {
   );
 }
 
-export function MessageList({ width, onShowFolders }: { width: number; onShowFolders?: () => void }) {
+/**
+ * `covered`: the window shows one pane and a message is open. The list stays mounted
+ * behind it, so it keeps its scroll position and its shortcuts.
+ */
+export function MessageList({ width, covered = false, onShowFolders }: { width: number; covered?: boolean; onShowFolders?: () => void }) {
   const items = useStore((s) => s.items);
   const pinned = useStore((s) => s.pinned);
   const hasMore = useStore((s) => s.hasMore);
@@ -152,17 +156,20 @@ export function MessageList({ width, onShowFolders }: { width: number; onShowFol
   const only = useStore((s) => s.only);
   const setOnly = useStore((s) => s.setOnly);
   const search = useRef<HTMLInputElement>(null);
-  // Ctrl+K (or Ctrl+E, as in Outlook) jumps to search.
+  // Ctrl+K (or Ctrl+E, as in Outlook) jumps to search, back from the open message if it covers the list.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (mod(e) && ["k", "e"].includes(e.key.toLowerCase())) {
         e.preventDefault();
-        search.current?.focus();
+        if (!covered) return search.current?.focus();
+        useStore.getState().closeMessage();
+        // A hidden field cannot take the focus: wait until the list is shown again.
+        requestAnimationFrame(() => search.current?.focus());
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [covered]);
   const searchServer = useStore((s) => s.searchServer);
   const [menu, setMenu] = useState<{ x: number; y: number; m: MessageSummary } | null>(null);
   // Refreshed whenever the list changes, so "Today" stays right overnight.
@@ -186,7 +193,7 @@ export function MessageList({ width, onShowFolders }: { width: number; onShowFol
   const drafts = useMemo(() => (!query && folder?.role === "drafts" ? allDrafts.filter((d) => d.accountId === folder.accountId) : []), [allDrafts, folder, query]);
   const empty = items.length === 0 && pinned.length === 0 && drafts.length === 0;
   return (
-    <section className="flex flex-none flex-col overflow-hidden bg-card" style={{ width }} aria-label="Messages">
+    <section className={`flex flex-col overflow-hidden bg-card ${covered ? "invisible absolute inset-0" : "flex-none"}`} style={covered ? undefined : { width }} aria-label="Messages">
       <div className="flex-none border-b border-edge px-4 pt-3.5 pb-3">
         <div className="flex items-center gap-1.5">
         {/* In a narrow window the folder pane is tucked away; this brings it back. */}
