@@ -6,6 +6,7 @@ import { FolderPane } from "../features/FolderPane";
 import { MessageList } from "../features/MessageList";
 import { Onboarding } from "../features/Onboarding";
 import { ReadingPane } from "../features/ReadingPane";
+import { messageInFocus, messageKey } from "../features/HtmlBody";
 import { SourceView } from "../features/SourceView";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Button } from "../components/ui";
@@ -83,6 +84,7 @@ function onShortcut(e: KeyboardEvent) {
   // F9 as in Outlook, F5 as in most other apps. Neither types anything, so they also work while writing.
   if ((e.key === "F9" || e.key === "F5") && !e.ctrlKey && !e.altKey && !e.metaKey && !e.shiftKey) return e.preventDefault(), s.syncNow();
   if (typing(e.target) || s.draft) return;
+  if (mod(e) && messageKey(key)) return e.preventDefault();
   const open = s.detail;
   const ids = s.targets();
   if (mod(e) && e.shiftKey && key === "r") return e.preventDefault(), s.reply("reply-all");
@@ -94,6 +96,8 @@ function onShortcut(e: KeyboardEvent) {
   if (e.key === "Delete" && ids.length) return e.preventDefault(), void s.deleteMessages(ids);
   if (e.key === "Backspace" && ids.length) return e.preventDefault(), void s.moveMessages(ids, { role: "archive" });
   if (e.key === "Insert" && open) return e.preventDefault(), void s.setFlags(open.id, { flagged: !open.flagged });
+  // After a click into the message, the arrow keys scroll it.
+  if (messageInFocus()) return;
   if (e.key === "ArrowDown") return e.preventDefault(), s.step(1);
   if (e.key === "ArrowUp") return e.preventDefault(), s.step(-1);
 }
