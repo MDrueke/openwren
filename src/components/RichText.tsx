@@ -41,11 +41,6 @@ export function editorHtml(html: string): string {
   return kept;
 }
 
-/** Put the cursor in the rich-text editor inside `container`, if it has one. */
-export function focusRichText(container: ParentNode | null | undefined) {
-  container?.querySelector<HTMLElement>(".ProseMirror")?.focus();
-}
-
 /** Rich-text editor for the composer and the signature editor. */
 export function RichText({ initial, onChange, label, autoFocus, className = "", toolbarEnd }: Props) {
   const editor = useEditor({

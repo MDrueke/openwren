@@ -1,7 +1,7 @@
 import { IconClock, IconPaperclip, IconSend, IconSignature, IconTrash, IconX } from "@tabler/icons-react";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { backend, errorText } from "../backend";
-import { RichText, focusRichText } from "../components/RichText";
+import { RichText } from "../components/RichText";
 import { Button, IconButton, Menu } from "../components/ui";
 import { fileSize } from "../lib/search";
 import { signatureHtml } from "../lib/signature";
@@ -159,11 +159,6 @@ function Recipients({ name, value, onChange, autoFocus }: { name: string; value:
   );
 }
 
-/** Put the cursor in the text of the open composer. */
-export function focusComposerText() {
-  focusRichText(document.querySelector('[aria-label="New message"]'));
-}
-
 /** Unix seconds for the next occurrence of `weekday` (0 = Sunday, or null for tomorrow) at 8:00. */
 function morning(weekday: number | null): number {
   const d = new Date();
@@ -281,7 +276,7 @@ export function Composer({ className }: { className: string }) {
   async function discard() {
     await finish();
     if (draftId.current !== undefined) await deleteDraft(draftId.current);
-    closeCompose(draft);
+    closeCompose();
   }
 
   // Delete in the draft list discards the open draft the same way, after any save under way.

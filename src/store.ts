@@ -138,13 +138,12 @@ interface State {
   reply: (kind: "reply" | "reply-all" | "forward", html?: string) => void;
   /** Send a short reply to the open message straight from the reading pane. */
   quickReply: (text: string) => Promise<void>;
-  /** Close the composer, if it still shows `draft`: a slow discard must not close a draft opened since. */
-  closeCompose: (draft: Draft) => void;
+  closeCompose: () => void;
   /** Keep a draft on this computer. Returns its id. */
   saveDraft: (draft: Draft) => Promise<number>;
   deleteDraft: (id: number) => Promise<void>;
-  /** Show a draft in the composer; `edit` also puts the cursor in it. */
-  openDraft: (id: number, edit?: boolean) => void;
+  /** Show a draft in the composer, without putting the cursor in it. */
+  openDraft: (id: number) => void;
   toggleFavorite: (folder: Folder) => Promise<void>;
   markFolderRead: (folder: Folder) => Promise<void>;
   syncNow: () => void;
@@ -675,7 +674,7 @@ export const useStore = create<State>((set, get) => {
       else get().compose({ ...base, ...threading, to: [sender, notMe(m.toAddresses)].filter(Boolean).join(", "), cc: notMe(m.ccAddresses), subject: prefixed("Re", m.subject) });
     },
 
-    closeCompose: (draft) => set((s) => (s.draft === draft ? { draft: null } : {})),
+    closeCompose: () => set({ draft: null }),
 
     saveDraft: async (draft) => {
       const { id, messageId, ...content } = draft;
@@ -689,9 +688,9 @@ export const useStore = create<State>((set, get) => {
       await backend.deleteDraft(id);
     },
 
-    openDraft: (id, edit = false) => {
+    openDraft: (id) => {
       const draft = get().drafts.find((d) => d.id === id);
-      if (draft) set({ draft, composeFocus: edit, messageId: null, selected: [], detail: null, detailError: null, thread: [] });
+      if (draft) set({ draft, composeFocus: false, messageId: null, selected: [], detail: null, detailError: null, thread: [] });
     },
 
     toggleFavorite: async (folder) => {

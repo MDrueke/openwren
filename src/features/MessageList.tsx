@@ -7,7 +7,6 @@ import { currentFolder, useStore } from "../store";
 import type { Only } from "../store";
 import type { MessageSummary, StoredDraft } from "../types";
 import { messageMenu } from "./actions";
-import { focusComposerText } from "./Composer";
 import { SearchChips } from "./SearchChips";
 import { MOD, mod } from "../lib/keys";
 
@@ -106,20 +105,18 @@ function Row({ m, now, query, onMenu }: { m: MessageSummary; now: Date; query: s
 /**
  * A draft kept on this computer. Clicking it shows it in the composer; the row keeps the
  * keyboard, so the keys work as for mail: Delete discards it and selects the next draft,
- * the arrows move between drafts, and Enter (or clicking into the text) edits it.
+ * the arrows move between drafts, and Enter on the open draft (or clicking into the text) edits it.
  * `prev` and `next` are the neighbouring drafts in the list.
  */
 function DraftRow({ d, now, prev, next }: { d: StoredDraft; now: Date; prev?: number; next?: number }) {
   const open = useStore((s) => s.draft?.id === d.id);
-  // Selected from the list rather than being edited: the row has the keyboard.
-  const selected = useStore((s) => s.draft?.id === d.id && !s.composeFocus);
   const { openDraft, deleteDraft } = useStore.getState();
   const row = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (!selected) return;
+    if (!open) return;
     row.current?.focus({ preventScroll: true });
     row.current?.scrollIntoView({ block: "nearest" });
-  }, [selected]);
+  }, [open]);
 
   /** Delete this draft, then select a neighbour, unless something else was opened meanwhile. */
   async function remove() {
@@ -133,8 +130,9 @@ function DraftRow({ d, now, prev, next }: { d: StoredDraft; now: Date; prev?: nu
 
   function onKeyDown(e: React.KeyboardEvent) {
     if (e.key === "Enter") {
-      if (open) focusComposerText();
-      else openDraft(d.id, true);
+      // On the open draft, put the cursor in the composer's text.
+      if (open) document.querySelector<HTMLElement>('[aria-label="New message"] .ProseMirror')?.focus();
+      else openDraft(d.id);
     } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const neighbour = e.key === "ArrowDown" ? next : prev;
       if (neighbour !== undefined) openDraft(neighbour);
