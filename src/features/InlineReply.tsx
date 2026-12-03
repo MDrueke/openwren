@@ -11,10 +11,11 @@ import { AttachButton, FileChip, SignatureSelect, useDraftSaving, useSignature }
 
 /** A reply to `m` saved earlier from this box or the composer, to carry on with. */
 function savedReply(m: MessageDetail): Draft | undefined {
-  if (!m.messageIdHeader) return undefined;
+  // Mail without a Message-ID is found by its id on this computer, which the draft keeps.
+  const answers = (d: Draft) => (m.messageIdHeader ? d.inReplyTo === m.messageIdHeader : !d.inReplyTo && d.replyToId === m.id);
   return useStore
     .getState()
-    .drafts.filter((d) => d.isReply && !d.forwarded && d.accountId === m.accountId && d.inReplyTo === m.messageIdHeader)
+    .drafts.filter((d) => d.isReply && !d.forwarded && d.accountId === m.accountId && answers(d))
     .sort((a, b) => b.updatedAt - a.updatedAt)[0];
 }
 
@@ -128,7 +129,7 @@ function ReplyBox({ m, since, onDone }: { m: MessageDetail; since?: number; onDo
 
   async function submit() {
     if (busy) return;
-    if (!html.current) return focusEditor();
+    if (!html.current && files.length === 0) return focusEditor();
     setError("");
     setBusy(true);
     try {
