@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- OpenWren works in a narrow window, such as half a laptop screen in a tiling window manager. Below 900 px the folder pane becomes a drawer behind a "Folders" button; below 640 px the list and the open message take turns, with a "Back" button. The smallest window width is 480 px instead of 900 px, so the window is no longer squeezed and clicks land where they should (#59).
 - Outlook accounts can be added: choose Outlook in "Add account" and sign in with Microsoft in your browser. This is for Outlook.com, Hotmail, Live and Microsoft 365 addresses, which accept no password for mail. Work and school accounts may need their administrator's approval first.
 - Typing a Microsoft address on the IMAP tab points to the Outlook sign-in.
 - An account whose saved browser sign-in was cancelled now says so, and asks you to remove and add it again.
