@@ -430,9 +430,10 @@ export function ReadingPane() {
         </div>
       )}
 
-      {/* The reply box stays at the bottom of the pane while the message scrolls behind it. */}
+      {/* The reply box stays at the bottom of the pane while the message scrolls behind it. It
+          brings the pane's bottom padding itself: it cannot stick inside the pane's own. */}
       {!isDraft && (
-        <div className="sticky bottom-0 z-10 -mx-7 mt-auto flex-none bg-card px-7 pt-4 pb-4">
+        <div className="sticky bottom-0 -mx-7 mt-auto bg-card px-7 py-4">
           <InlineReply key={`reply-${m.id}`} m={m} />
         </div>
       )}

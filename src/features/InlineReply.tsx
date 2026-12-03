@@ -74,13 +74,9 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
 
   /** Back to one line when the box is left with nothing in it, so it stops covering the message. */
   function leave(e: React.FocusEvent) {
-    if (box.current?.contains(e.relatedTarget)) return;
-    // After the click has landed: a file dialog or another window taking focus is not leaving.
-    setTimeout(() => {
-      if (!document.hasFocus() || box.current?.contains(document.activeElement)) return;
-      if (busy || html.current || files.length > 0 || draftId.current !== undefined) return;
-      setOpen("closed");
-    });
+    // A file dialog or another window taking the focus is not leaving the box.
+    if (box.current?.contains(e.relatedTarget) || !document.hasFocus()) return;
+    if (!busy && !html.current && files.length === 0 && draftId.current === undefined) setOpen("closed");
   }
 
   async function submit() {
@@ -140,7 +136,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
   return (
     <div
       ref={box}
-      className="flex max-h-[70vh] flex-none flex-col overflow-y-auto rounded-[14px] border border-line px-4 pt-3 pb-2.5"
+      className="flex flex-none flex-col rounded-[14px] border border-line px-4 pt-3 pb-2.5"
       onBlur={leave}
       aria-label={`Reply to ${m.fromName || m.fromAddress}`}
       role="group"
@@ -174,7 +170,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
         </div>
       )}
       <RichText
-        className="max-h-[40vh] min-h-28 flex-none"
+        className="max-h-[40vh] min-h-28"
         label={`Reply to ${m.fromName || m.fromAddress}`}
         initial={start.html}
         autoFocus={open === "asked"}
