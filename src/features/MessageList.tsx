@@ -160,6 +160,9 @@ export function MessageList({ width, covered = false, onShowFolders }: { width: 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (mod(e) && ["k", "e"].includes(e.key.toLowerCase())) {
+        // Not behind a dialog: the search field is out of reach there.
+        const s = useStore.getState();
+        if (s.dialog || s.welcome || s.whatsNew || s.sourceOf !== null) return;
         e.preventDefault();
         if (!covered) return search.current?.focus();
         useStore.getState().closeMessage();
