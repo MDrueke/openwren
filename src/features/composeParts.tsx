@@ -71,7 +71,10 @@ export function useDraftSaving(initialId: number | undefined, snapshot: () => Dr
   /** The draft as it is now, with its id. */
   const current = (): Draft => ({ ...latest.current(), id: draftId.current });
 
-  return { draftId, saved, touch, flush, finish, resume, current };
+  /** Resolves when the saves started so far are stored, also after the editor has gone away. */
+  const stored = () => saving.current;
+
+  return { draftId, saved, touch, flush, finish, resume, current, stored };
 }
 
 /**

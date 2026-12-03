@@ -19,6 +19,16 @@ function savedReply(m: MessageDetail): Draft | undefined {
 }
 
 /**
+ * Saves of a reply that were still running when its box went away, by the message replied to.
+ * A box opened for the same message waits for them, so it starts from what was written last
+ * and with the id of the draft, instead of an older text or a second draft.
+ */
+const leaving = new Map<string, Promise<void>>();
+const replyKey = (m: MessageDetail) => `${m.accountId} ${m.messageIdHeader ?? `#${m.id}`}`;
+
+const closedBox = "flex w-full flex-none items-center gap-2 rounded-[14px] border border-edge px-4 py-2.5 text-left text-ink3";
+
+/**
  * The reply box at the bottom of the reading pane, where it stays while the message scrolls. It
  * starts as one line; clicking it, Reply (Ctrl+R) or Reply all (Ctrl+Shift+R) opens the same
  * editor the composer uses, saved as a draft as you type. Left empty, it goes back to one line
@@ -28,6 +38,25 @@ function savedReply(m: MessageDetail): Draft | undefined {
 export function InlineReply({ m }: { m: MessageDetail }) {
   // A new box after sending or discarding, so nothing of the old one is left.
   const [round, setRound] = useState(0);
+  const [waiting, setWaiting] = useState(() => leaving.has(replyKey(m)));
+  useEffect(() => {
+    const save = leaving.get(replyKey(m));
+    if (!save) return setWaiting(false);
+    let here = true;
+    void save.then(() => here && setWaiting(false));
+    return () => {
+      here = false;
+    };
+  }, []);
+  // The one line of a closed box, for the moment the last save takes.
+  if (waiting) {
+    return (
+      <div className={closedBox} aria-busy="true">
+        <IconCornerUpLeft size={17} stroke={1.6} />
+        <span className="truncate">Reply to {m.fromName || m.fromAddress}</span>
+      </div>
+    );
+  }
   return <ReplyBox key={round} m={m} onDone={() => setRound((r) => r + 1)} />;
 }
 
@@ -52,7 +81,19 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
 
   const { signatures, signatureId, setSignatureId, chosenId, signature } = useSignature(start.accountId, true, start.signatureId);
   const snapshot = (): Draft => ({ ...start, ...recipients, html: html.current, attachments: files, signatureId: chosenId });
-  const { draftId, saved, touch, finish, resume, current } = useDraftSaving(start.id, snapshot);
+  const { draftId, saved, touch, flush, finish, resume, current, stored } = useDraftSaving(start.id, snapshot);
+
+  // Leaving the message saves what was written; a box opened again before that is stored waits for it.
+  useEffect(
+    () => () => {
+      flush();
+      const key = replyKey(m);
+      const save = stored();
+      leaving.set(key, save);
+      void save.then(() => leaving.get(key) === save && leaving.delete(key));
+    },
+    [],
+  );
 
   // Reply and Reply all open the box; only requests made while this message is open count.
   // Each one also decides who the answer goes to; what is already written stays.
@@ -125,7 +166,7 @@ function ReplyBox({ m, onDone }: { m: MessageDetail; onDone: () => void }) {
       <button
         type="button"
         onClick={() => setOpen("asked")}
-        className="flex w-full flex-none items-center gap-2 rounded-[14px] border border-edge px-4 py-2.5 text-left text-ink3 hover:border-line"
+        className={`${closedBox} hover:border-line`}
       >
         <IconCornerUpLeft size={17} stroke={1.6} />
         <span className="truncate">Reply to {m.fromName || m.fromAddress}</span>
