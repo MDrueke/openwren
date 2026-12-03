@@ -181,7 +181,7 @@ function Unsubscribe({ sender, kind, to }: { sender: string; kind: "one-click" |
         </>
       ) : (
         <>
-          This is a mailing.
+          This message is from a mailing list.
           <Button className="ml-auto h-7" onClick={() => setAsking(true)}>
             Unsubscribe
           </Button>
@@ -303,7 +303,8 @@ export function ReadingPane() {
       .catch((e) => showToast(errorText(e)));
 
   return (
-    <section className={`${shell} flex flex-col px-7 pt-3 ${isDraft ? "pb-5" : ""}`} aria-label="Reading pane">
+    // Focusable, to take the keyboard from the message frame (see HtmlBody).
+    <section className={`${shell} flex flex-col px-7 pt-3 outline-none ${isDraft ? "pb-5" : ""}`} aria-label="Reading pane" tabIndex={-1}>
       {/* The three everyday actions on the left; filing on the right; everything else under "More". */}
       <div className="mb-2.5 -ml-1.5 flex flex-none items-center gap-0.5 text-ink2" role="toolbar" aria-label="Message actions">
         <IconButton label="Archive" onClick={() => void moveMessages([m.id], { role: "archive" })}>
