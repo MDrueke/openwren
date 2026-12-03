@@ -11,8 +11,10 @@ import { AttachButton, FileChip, SignatureSelect, useDraftSaving, useSignature }
 
 /** A reply to `m` saved earlier from this box or the composer, to carry on with. */
 function savedReply(m: MessageDetail): Draft | undefined {
-  // Mail without a Message-ID is found by its id on this computer, which the draft keeps.
-  const answers = (d: Draft) => (m.messageIdHeader ? d.inReplyTo === m.messageIdHeader : !d.inReplyTo && d.replyToId === m.id);
+  // Mail without a Message-ID is found by what the draft keeps of it. The id alone is not enough:
+  // a later message can get the id of a deleted one.
+  const same = (r: Draft["replyTo"]) => r !== undefined && r.id === m.id && r.date === m.date && r.from === m.fromAddress;
+  const answers = (d: Draft) => (m.messageIdHeader ? d.inReplyTo === m.messageIdHeader : !d.inReplyTo && same(d.replyTo));
   return useStore
     .getState()
     .drafts.filter((d) => d.isReply && !d.forwarded && d.accountId === m.accountId && answers(d))

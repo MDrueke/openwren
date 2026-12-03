@@ -121,8 +121,12 @@ export interface Draft {
   quote: string;
   inReplyTo: string | null;
   references: string | null;
-  /** When replying: the message answered, by its id on this computer. Finds the draft again when that message has no Message-ID. */
-  replyToId?: number;
+  /**
+   * When replying: the message answered. Finds the draft again when that message has no Message-ID.
+   * The id is the one on this computer, which a later message can get once this one is deleted,
+   * so the date and the sender are kept to tell them apart.
+   */
+  replyTo?: { id: number; date: number; from: string };
   /** Paths of files to attach. */
   attachments: string[];
   /** True for replies and forwards, which may use a different default signature. */

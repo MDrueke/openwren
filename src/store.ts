@@ -264,7 +264,7 @@ export function replyDraft(m: MessageDetail): Draft {
     quote: quoteOf(m, false),
     inReplyTo: m.messageIdHeader,
     references: [m.references, m.messageIdHeader].filter(Boolean).join(" ") || null,
-    replyToId: m.id,
+    replyTo: { id: m.id, date: m.date, from: m.fromAddress },
     attachments: [],
     isReply: true,
   };
